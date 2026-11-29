@@ -32,15 +32,12 @@ function render(){
  if(session.meta.role==="teacher")renderTeacher();else renderStudent();
 }
 function renderLogin(){
- let out='<main><div class="login-shell"><div class="brand">ALUMNOS</div><h1 class="login-title">Entrar.</h1>';
- out+='<p class="login-tagline">Un espacio para estudiar, preparar clases y seguir avanzando.</p>';
- if(feedback)out+=warn(feedback);
- out+='<form id="authForm" class="login-form"><div class="field"><label for="alias">Usuario</label><input id="alias" name="alias" autocomplete="username" required maxlength="70" autocapitalize="none" spellcheck="false" placeholder="'+esc(config?.auth?.aliasHint||"Usuario")+'"></div>';
- out+='<div class="field"><label for="pass">Contraseña</label><input id="pass" name="password" type="password" autocomplete="current-password" required></div>';
- out+='<div class="actionline"><button class="solid" type="submit" '+(busy?"disabled":"")+'>'+(busy?"Verificando...":"Ingresar")+'</button></div></form>';
- out+='<p class="source" style="margin-top:35px">Acceso preparado. Los datos se guardan cifrados en este navegador; no se sincronizan automáticamente.</p>';
- out+='<div class="small-gap" style="margin-top:15px">'+button("import-vault","Importar copia cifrada","link")+'</div>';
- out+='</div></main>';
+ let out='<main class="access-view"><form id="authForm" class="access-widget" aria-label="Iniciar sesión">';
+ out+='<label class="sr-only" for="alias">Usuario</label><input id="alias" name="alias" type="text" autocomplete="username" required maxlength="70" autocapitalize="none" spellcheck="false" aria-label="Usuario" placeholder="usuario">';
+ out+='<label class="sr-only" for="pass">Contraseña</label><input id="pass" name="password" type="password" autocomplete="current-password" required aria-label="Contraseña" placeholder="contraseña">';
+ out+='<button class="access-submit" type="submit" aria-label="Ingresar" '+(busy?"disabled":"")+'><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>';
+ if(feedback)out+='<p class="access-error" role="alert">'+esc(feedback)+'</p>';
+ out+='</form></main>';
  root.innerHTML=out;
 }
 async function authorize(alias,password){
