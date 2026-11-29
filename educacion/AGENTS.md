@@ -3,7 +3,7 @@
 
 ## Mandatory reading
 1. `/AGENTS.md` and Prometeo Global Agent Constitution.
-2. `educacion/manifest.json` (served vs unknown capabilities).
+2. `educacion/manifest.json` (served vs unknown capabilities) and `educacion/ACCESOS.md` (preconfigured credential and local-security limitations).
 3. `educacion/planificador/BLUEPRINT_V2.md` and `educacion/planificador/README.md`.
 4. `shared/education/AGENTS.md`, then exact module being edited.
 5. For academic content, inspect private `JuanManuelPM/prometeo-education` before duplicating exercises or leaking student data.
