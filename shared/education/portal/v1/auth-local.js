@@ -51,6 +51,13 @@ export async function persistUnlocked(session){
 export function emptyVault(role){
  return {schema:"alumnos-local-vault/v1",role,subjects:[],events:[],sessions:[],payments:[],adjustments:[],assignments:[],people:[],photo:"",createdAt:new Date().toISOString()};
 }
+export function exportEncryptedProfile(profileId){
+ const p=listProfiles().find(v=>v.id===profileId);
+ if(!p)throw Error("Perfil no disponible.");
+ const r=JSON.parse(localStorage.getItem(keyFor(profileId))||"null");
+ if(!r)throw Error("Datos cifrados no disponibles.");
+ return JSON.stringify({schema:"alumnos-local-backup/v1",profiles:[p],records:[r]},null,2);
+}
 export function allLocalEncryptedExport(){
  const idx=localStorage.getItem(VAULT_INDEX)||"[]";
  const profiles=JSON.parse(idx);
