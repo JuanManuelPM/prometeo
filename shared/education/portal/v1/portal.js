@@ -78,7 +78,15 @@ async function authSubmit(form){
   expanded.clear();sportsOpen=false;
  }catch(e){
   feedback=e?.name==="AbortError"?"El servidor no respondió. Revisá tu conexión.":(e.message||"No se pudo ingresar.");
- }finally{busy=false;render();}
+ }finally{
+  busy=false;
+  try{render();}
+  catch(error){
+   console.error("Portal failed to render after login",error);
+   session=null;screen="login";feedback="No se pudo abrir el panel. Recargá la página o intentá nuevamente.";
+   renderLogin();
+  }
+ }
 }
 function mast(){
  const display=esc(session?.meta?.display||"");
