@@ -60,6 +60,8 @@ async function authSubmit(form){
  if(busy)return;
  busy=true;feedback="";
  const fd=new FormData(form),alias=String(fd.get("alias")||"").trim(),pass=String(fd.get("password")||"");
+ const submit=form.querySelector('button[type="submit"]');
+ if(submit){submit.disabled=true;submit.classList.add("working");submit.setAttribute("aria-label","Ingresando");}
  try{
   const identity=await authorize(alias,pass);
   const existing=listProfiles().find(p=>p.alias===identity.alias);
