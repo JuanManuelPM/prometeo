@@ -1,6 +1,6 @@
 # ALUMNOS · Planificador académico v1
 
-> **Evolución planificada (29-11-2026):** leer [BLUEPRINT_V2.md](BLUEPRINT_V2.md) y [AGENTS.md](AGENTS.md) antes de cualquier cambio. Incluye portal único, Estudiantes de La Plata, espacio docente, autenticación y biblioteca reutilizable. **Especificación, todavía NO implementación.**
+> **Portal V2 publicado (29-11-2026):** [ALUMNOS · Acceso universal](https://juanmanuelpm.github.io/prometeo/educacion/) y [manifest de estado](../manifest.json). El portal ya tiene perfiles cifrados **locales**, panel alumno/Estudiantes y panel docente local. **No tiene login ni sincronización entre dispositivos, ni backend privado de cobros.** La selfie suministrada no fue subida a GitHub. Leer [BLUEPRINT_V2.md](BLUEPRINT_V2.md) y [AGENTS.md](AGENTS.md) para evolucionar sin rehacer ni perder esta página.
 
 ## Publicación y propiedad
 - **URL:** https://juanmanuelpm.github.io/prometeo/educacion/planificador/
