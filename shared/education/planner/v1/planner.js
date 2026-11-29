@@ -26,9 +26,7 @@ function render(){
  const st=student(),start=monday(doc.selectedDate),end=addDays(start,6),selected=doc.selectedDate;
  const events=st.events.filter(e=>e.date===selected).sort((a,b)=>(a.start||"99:99").localeCompare(b.start||"99:99"));
  let h='<div class="app">';
- h+='<div class="mast"><div class="signature">'+escapeHtml(L("brand"))+'</div>'+button("students",'<x>','pupil')+'</div>';
- // Display name is injected as escaped data, never used in a public URL.
- h=h.replace('<x>',escapeHtml(st.name)+' <span aria-hidden="true">⌄</span>');
+ h+='<div class="mast"><div class="signature">'+escapeHtml(L("brand"))+'</div><button class="pupil" type="button" data-action="students" aria-label="'+escapeHtml(L("students"))+'"><span>'+escapeHtml(st.name)+'</span><span aria-hidden="true">⌄</span></button></div>';
  h+='<div class="hero"><div><div class="eyebrow">'+escapeHtml(L("weeklyPlan"))+'</div><h1>'+escapeHtml(L("week"))+' '+weekNumber(selected)+'</h1><div class="date-range">'+escapeHtml(dateSpan(dateISO(start),dateISO(end)))+'</div></div>';
  h+='<div class="week-arrows">'+button("prev-week","‹","iconbtn",'aria-label="'+escapeHtml(L("previousWeek"))+'"')+button("next-week","›","iconbtn",'aria-label="'+escapeHtml(L("nextWeek"))+'"')+'</div></div>';
  h+='<div class="weekdays" role="group" aria-label="'+escapeHtml(L("chooseDay"))+'">';
