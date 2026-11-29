@@ -23,3 +23,32 @@ export function sportsCard(snapshot,catalog,open=false){
  }
  return h+'</section>';
 }
+
+/* Compact disclosure: no oversized football hero, no duplicate page header. */
+export function sportsCompact(snapshot,catalog,open=false){
+ const teams=new Map((catalog?.teams||[]).map(t=>[t.id,t]));
+ const club=teams.get(snapshot?.teamId);
+ const crest=safeURL(club?.crest);
+ let out='<section class="student-section student-football">';
+ out+='<button type="button" class="student-fold" data-action="expand" data-id="__football" aria-expanded="'+!!open+'">';
+ out+='<span class="student-football-title">'+(crest?'<img src="'+esc(crest)+'" class="student-smallcrest" alt="" loading="lazy">':'')+'<span>'+esc(club?.short||"Estudiantes")+'</span></span>';
+ out+='<span class="student-chevron" aria-hidden="true">'+(open?"−":"+")+'</span></button>';
+ if(open){
+  out+='<div class="student-sports-detail">';
+  if(snapshot?.next){
+   const match=snapshot.next,opponent=teams.get(match.home===snapshot.teamId?match.away:match.home);
+   out+='<div class="student-sport-next">'+esc(dateText(match.date))+' · '+esc(opponent?.short||"Rival")+'</div>';
+  }
+  const recent=(snapshot?.recent||[]).slice(0,4);
+  for(const m of recent){
+   const home=teams.get(m.home)||{short:"Local"},away=teams.get(m.away)||{short:"Visitante"};
+   const crestHTML=team=>{const u=safeURL(team.crest);return u?'<img class="student-matchcrest" loading="lazy" src="'+esc(u)+'" alt="">':'<span class="student-matchfallback">'+esc((team.short||"?").slice(0,2).toUpperCase())+'</span>'};
+   out+='<div class="student-result"><span class="student-result-date">'+esc(dateText(m.date))+'</span><span class="student-result-teams">'+crestHTML(home)+'<span>'+esc(home.short)+'</span><strong>'+Number(m.homeScore)+'–'+Number(m.awayScore)+'</strong><span>'+esc(away.short)+'</span>'+crestHTML(away)+'</span></div>';
+  }
+  const link=safeURL(snapshot?.standingsUrl);
+  if(link)out+='<a class="student-standing-link" href="'+esc(link)+'" target="_blank" rel="noopener noreferrer">Fixture / tabla ↗</a>';
+  if(snapshot?.asOf)out+='<span class="student-sport-date">'+esc(snapshot.asOf)+'</span>';
+  out+='</div>';
+ }
+ return out+'</section>';
+}
