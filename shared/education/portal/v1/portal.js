@@ -163,8 +163,9 @@ function renderStudent(){
  root.innerHTML=out;
 }
 function renderMaterials(teacher=false){
- const rows=catalog.materials||[];if(!rows.length)return '<p class="source">Todavía no hay materiales publicados.</p>';
- return rows.filter(m=>!m.teacherOnly).map(m=>'<div class="resource"><div><b>'+esc(m.name)+'</b><span>'+esc(m.curriculum||m.subject)+' · '+esc(m.topics?.join(", ")||"")+'</span></div><a href="'+esc(m.url)+'" target="_blank" rel="noopener noreferrer">Abrir ↗</a></div>').join("");
+ const rows=(catalog.materials||[]).filter(m=>!m.teacherOnly);
+ if(!rows.length)return '<div class="student-empty">Sin materiales</div>';
+ return rows.map(m=>'<div class="resource"><div><b>'+esc(m.name)+'</b>'+(teacher?'<span>'+esc(m.curriculum||m.subject)+' · '+esc(m.topics?.join(", ")||"")+'</span>':'')+'</div><a href="'+esc(m.url)+'" target="_blank" rel="noopener noreferrer" aria-label="Abrir '+esc(m.name)+'">↗</a></div>').join("");
 }
 function renderTeacher(){
  const v=session.data,balance=ledger(v),peeps=v.people||[],next=nextSessions(v);
