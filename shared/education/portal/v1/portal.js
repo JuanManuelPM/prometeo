@@ -1,7 +1,7 @@
 /* ALUMNOS · portal v1. Public code, local encrypted data. Never turn a local vault into a claim of cloud authentication. */
 import {listProfiles,createProfile,unlock,persistUnlocked,emptyVault,exportEncryptedProfile,importEncryptedBackup} from "./auth-local.js";
 import {parseARS,ars,ledger,nextSessions,capStr} from "./finance.js";
-import {sportsCard} from "./sports.js";
+import {sportsCard,sportsCompact} from "./sports.js";
 const root=document.getElementById("app"),dialog=document.getElementById("modal"),fileImport=document.getElementById("importVault"),photoInput=document.getElementById("photoInput");
 let config={},studyConfig={},catalog={materials:[]},teams={teams:[]},football=null,session=null,screen="login",expanded=new Set(),selectedDay="",sportsOpen=false,busy=false,feedback="";
 const $=selector=>root.querySelector(selector);
@@ -105,33 +105,61 @@ function mast(){
  return '<div class="mast"><span class="brand">ALUMNOS</span><div class="small-gap"><span class="userword">'+display+'</span>'+button("logout","Salir","link")+'</div></div>';
 }
 function renderStudent(){
- const v=session.data,now=today();if(!selectedDay)selectedDay=v.selectedDate||now;
- const stSubjects=v.subjects||[],stEvents=v.events||[],next=stEvents.filter(e=>!e.done&&e.date>=now).sort((a,b)=>(a.date+" "+a.start).localeCompare(b.date+" "+b.start))[0];
- let out='<main>'+mast()+'<div class="student-head"><div><h1 class="headline">'+esc(session.meta.display)+'.</h1><p class="intro">Lo próximo, sin distracciones.</p></div>';
- out+='<div class="photo-wrap">'+(v.photo?'<img class="photo" alt="Fotografía privada del perfil" src="'+esc(v.photo)+'">':'<div class="photo" aria-label="Foto opcional">+</div>')+
- button("choose-photo",v.photo?"Cambiar foto":"Foto","photo-action")+'</div></div>';
- out+='<div class="mini">PRÓXIMO ESTUDIO</div>';
- if(next){const subj=stSubjects.find(s=>s.id===next.subjectId);out+='<div class="highlight"><div class="highlight-meta">'+esc(dateLabel(next.date,{weekday:"long",day:"numeric",month:"long"}))+'</div><div class="highlight-title">'+esc(next.title)+'</div><div class="highlight-meta">'+esc(subj?.name||"Estudio")+' · '+esc(String(next.duration||50))+' min</div><div class="highlight-bottom">'+button("go-day","Ver en la semana","ghost",'data-date="'+esc(next.date)+'"')+'</div></div>'}
- else out+='<div class="highlight"><div class="highlight-title">Sin sesiones pendientes.</div><div class="highlight-meta">La próxima semana está libre.</div></div>';
- const base=monday(selectedDay);out+='<section class="section"><div class="section-head"><h2>Semana.</h2><div class="small-gap">'+button("week-prev","‹","ghost")+' '+button("week-next","›","ghost")+'</div></div><div class="days">';
+ const v=session.data,events=v.events||[],subjects=v.subjects||[];
+ if(!selectedDay)selectedDay=v.selectedDate||today();
+ const ui=config.studentUi||{};
+ const t=(key,fallback)=>esc(ui[key]||fallback);
+ const week=monday(selectedDay);
+ const labelMonth=new Intl.DateTimeFormat("es-AR",{month:"long",year:"numeric"}).format(fromISO(selectedDay));
+ const activeEvents=events.filter(e=>e.date===selectedDay).sort((a,b)=>(a.start||"").localeCompare(b.start||""));
+ let out='<main class="student-min" aria-label="Agenda">';
+ out+='<div class="student-nav"><span class="student-month">'+esc(labelMonth)+'</span><div class="student-nav-actions">'+button("week-prev","‹","min-icon",'aria-label="'+t("previousWeek","Semana anterior")+'"')+button("week-next","›","min-icon",'aria-label="'+t("nextWeek","Semana siguiente")+'"')+button("expand",expanded.has("__settings")?"×":"⋯","min-icon min-settings",'data-id="__settings" aria-expanded="'+expanded.has("__settings")+'" aria-label="'+t("settings","Opciones")+'"')+'</div></div>';
+ out+='<div class="student-days" role="group" aria-label="'+t("chooseDay","Seleccionar día")+'">';
  const labels=["L","M","M","J","V","S","D"];
- for(let i=0;i<7;i++){const d=addDays(base,i),chosen=selectedDay===d;out+='<button data-action="day" data-date="'+d+'" class="'+(chosen?"on":"")+'" aria-pressed="'+chosen+'"><span class="d">'+labels[i]+'</span><span class="num">'+fromISO(d).getDate()+'</span>'+(stEvents.some(e=>e.date===d)?'<span class="dot"></span>':'')+'</button>'}
- out+='</div><div class="mini">'+esc(dateLong(selectedDay))+'</div>';
- const todays=stEvents.filter(e=>e.date===selectedDay).sort((a,b)=>a.start.localeCompare(b.start));
- if(!todays.length)out+='<p class="row-sub" style="padding-top:24px">Sin actividades para este día.</p>';
- for(const e of todays){const subj=stSubjects.find(s=>s.id===e.subjectId);out+=row(e.title,(subj?.name||"Materia")+" · "+(e.start||"Flexible")+" · "+e.duration+" min",button("toggle-study",e.done?"✓ Hecho":"Marcar hecho","link",'data-id="'+esc(e.id)+'"'))}
- out+='</section><section class="section"><div class="section-head"><h2>Materias.</h2><small>'+stSubjects.length+'</small></div>';
- for(const s of stSubjects){
-  const open=expanded.has(s.id);out+='<div class="accordion"><button type="button" data-action="expand" data-id="'+esc(s.id)+'" aria-expanded="'+open+'"><span class="accordion-title">'+esc(s.name)+'</span><span class="fold">'+(open?"−":"+")+'</span></button>';
-  if(open){out+='<div class="details">';if(!s.topics.length)out+='<p>Temario pendiente de confirmar.</p>';
-   for(const t of s.topics||[])out+='<div class="topicline"><span>'+esc(t.name)+'</span><span>'+(t.confirmed?"Confirmado":"Por confirmar")+'</span></div>';
-   out+='</div>'}out+='</div>';
+ for(let i=0;i<7;i++){
+  const iso=addDays(week,i),chosen=selectedDay===iso,hasEvent=events.some(e=>e.date===iso);
+  out+='<button type="button" data-action="day" data-date="'+iso+'" aria-pressed="'+chosen+'" aria-label="'+esc(dateLong(iso))+'" class="student-day'+(chosen?" selected":"")+'"><span class="student-weekletter">'+labels[i]+'</span><span class="student-date">'+fromISO(iso).getDate()+'</span><span class="student-daydot'+(hasEvent?" has":"")+'"></span></button>';
  }
- out+='</section>';
- out+='<section class="section"><div class="section-head"><h2>Materiales.</h2><small>Biblioteca común</small></div>';
- out+=renderMaterials(false);
- out+='</section>'+sportsCard(football,teams,sportsOpen);
- out+='<div class="small-gap" style="margin-top:40px">'+button("backup","Guardar copia cifrada","link")+' '+sourceLink("Planificador clásico","./planificador/")+'</div>'+foot+'</main>';
+ out+='</div>';
+ if(expanded.has("__settings")){
+  out+='<div class="student-utilities">'+button("backup",ui.backup||"Exportar copia","link")+'<button type="button" class="link" data-action="logout">'+t("logout","Salir")+'</button></div>';
+ }
+ out+='<div class="student-activities" aria-label="'+t("activities","Actividades")+'">';
+ if(!activeEvents.length)out+='<div class="student-empty">'+t("noActivities","Sin actividades")+'</div>';
+ for(const e of activeEvents){
+  const subj=subjects.find(s=>s.id===e.subjectId);
+  out+='<div class="student-task'+(e.done?" completed":"")+'">';
+  out+='<div class="student-task-info"><span class="student-task-title">'+esc(e.title)+'</span><span class="student-task-meta">'+esc([subj?.name,e.start].filter(Boolean).join(" · "))+'</span></div>';
+  out+='<button type="button" class="student-check'+(e.done?" checked":"")+'" data-action="toggle-study" data-id="'+esc(e.id)+'" aria-label="'+esc((e.done?(ui.undo||"Reabrir"):(ui.done||"Completar"))+" "+e.title)+'" aria-pressed="'+!!e.done+'"><span aria-hidden="true">'+(e.done?"✓":"")+'</span></button>';
+  out+='</div>';
+ }
+ out+='</div>';
+ const sections=[
+  {id:"__subjects",name:ui.subjects||"Materias",count:subjects.length},
+  {id:"__materials",name:ui.materials||"Materiales",count:(catalog.materials||[]).filter(m=>!m.teacherOnly).length}
+ ];
+ out+='<div class="student-sections">';
+ for(const section of sections){
+  const open=expanded.has(section.id);
+  out+='<section class="student-section"><button type="button" class="student-fold" data-action="expand" data-id="'+section.id+'" aria-expanded="'+open+'"><span>'+esc(section.name)+'</span><span class="student-fold-end"><span class="student-qty">'+section.count+'</span><span class="student-chevron" aria-hidden="true">'+(open?"−":"+")+'</span></span></button>';
+  if(open&&section.id==="__subjects"){
+   out+='<div class="student-subjects">';
+   for(const subject of subjects){
+    const so=expanded.has(subject.id);
+    out+='<div class="student-subject"><button type="button" class="student-subject-head" data-action="expand" data-id="'+esc(subject.id)+'" aria-expanded="'+so+'"><span>'+esc(subject.name)+'</span><span aria-hidden="true">'+(so?"−":"+")+'</span></button>';
+    if(so){out+='<div class="student-topics">';
+     if(!(subject.topics||[]).length)out+='<span class="student-muted">'+t("pending","Por confirmar")+'</span>';
+     for(const topic of subject.topics||[])out+='<div class="student-topic"><span>'+esc(topic.name)+'</span>'+(topic.confirmed?'':'<span class="student-pending">·</span>')+'</div>';
+     out+='</div>'}
+    out+='</div>';
+   }
+   out+='</div>';
+  }
+  if(open&&section.id==="__materials")out+='<div class="student-resources">'+renderMaterials(false)+'</div>';
+  out+='</section>';
+ }
+ out+=sportsCompact(football,teams,expanded.has("__football"));
+ out+='</div></main>';
  root.innerHTML=out;
 }
 function renderMaterials(teacher=false){
