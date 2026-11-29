@@ -44,21 +44,20 @@ function renderLogin(){
  root.innerHTML=out;
 }
 async function authorize(alias,password){
- const endpoint=config?.auth?.endpoint;
- if(typeof endpoint!=="string"||!endpoint.startsWith("https://")||!endpoint.includes("/functions/v1/alumnos-local-login-v1"))throw Error("No se configuró la validación de accesos.");
- const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),14000);
- try{
-  const response=await fetch(endpoint,{
-   method:"POST",mode:"cors",cache:"no-store",credentials:"omit",
-   headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({alias,password}),signal:controller.signal
-  });
-  const info=await response.json().catch(()=>null);
-  if(!response.ok||!info?.ok)throw Error(response.status===401?"Usuario o contraseña incorrectos.":"No se pudo validar el acceso. Intentá nuevamente.");
-  const role=info.role,display=info.display,accepted=info.alias;
-  if(!["student","teacher"].includes(role)||!config?.sampleProfiles?.some(x=>x.alias===accepted&&x.role===role))throw Error("Perfil de acceso inválido.");
-  return {alias:accepted,role,display};
- }finally{clearTimeout(timeout);}
+ const expected=config?.auth;
+ if(expected?.mode!=="preconfigured-local-v1"||!expected?.saltHex||!expected?.digestHex||!Number.isInteger(expected.iterations))throw Error("Acceso aún sin configurar.");
+ const name=String(alias||"").trim().toLocaleLowerCase("es-AR").normalize("NFKC");
+ const account=(config.sampleProfiles||[]).find(x=>x.alias===name);
+ const salt=Uint8Array.from(expected.saltHex.match(/../g).map(v=>parseInt(v,16)));
+ const target=Uint8Array.from(expected.digestHex.match(/../g).map(v=>parseInt(v,16)));
+ if(!crypto?.subtle||typeof password!=="string")throw Error("Este navegador no admite el acceso cifrado.");
+ const raw=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);
+ const result=new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:expected.iterations,hash:"SHA-256"},raw,256));
+ let different=result.length^target.length;
+ for(let i=0;i<Math.max(result.length,target.length);i++)different|=(result[i]||0)^(target[i]||0);
+ if(different!==0||!account)throw Error("Usuario o contraseña incorrectos.");
+ if(!["student","teacher"].includes(account.role))throw Error("Configuración de acceso inválida.");
+ return {alias:account.alias,role:account.role,display:account.display};
 }
 async function authSubmit(form){
  if(busy)return;
