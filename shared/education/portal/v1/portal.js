@@ -62,23 +62,35 @@ async function authSubmit(form){
  const fd=new FormData(form),alias=String(fd.get("alias")||"").trim(),pass=String(fd.get("password")||"");
  const submit=form.querySelector('button[type="submit"]');
  if(submit){submit.disabled=true;submit.classList.add("working");submit.setAttribute("aria-label","Ingresando");}
+ let watchdog=null;
  try{
-  const identity=await authorize(alias,pass);
-  const existing=listProfiles().find(p=>p.alias===identity.alias);
-  if(existing){
-   if(existing.role!==identity.role)throw Error("Hay un perfil local anterior con otro tipo de cuenta. Conservá una copia antes de migrarlo.");
-   session=await unlock(identity.alias,pass);
-  }else{
-   const vault=emptyVault(identity.role);
-   if(identity.role==="student")Object.assign(vault,blankStudent());
-   session=await createProfile(identity.alias,pass,identity.display,identity.role,vault);
-  }
-  screen=identity.role==="teacher"?"teacher":"student";
+  const work=(async()=>{
+   const identity=await authorize(alias,pass);
+   const existing=listProfiles().find(p=>p.alias===identity.alias);
+   let profile;
+   if(existing){
+    if(existing.role!==identity.role)throw Error("Hay un perfil local anterior con otro tipo de cuenta. Conservá una copia antes de migrarlo.");
+    profile=await unlock(identity.alias,pass);
+   }else{
+    const vault=emptyVault(identity.role);
+    if(identity.role==="student")Object.assign(vault,blankStudent());
+    profile=await createProfile(identity.alias,pass,identity.display,identity.role,vault);
+   }
+   return {identity,profile};
+  })();
+  const result=await Promise.race([
+   work,
+   new Promise((_,reject)=>{watchdog=setTimeout(()=>reject(new Error("El ingreso está tardando demasiado. Intentá nuevamente.")),30000)})
+  ]);
+  session=result.profile;
+  screen=result.identity.role==="teacher"?"teacher":"student";
   selectedDay=session.data.selectedDate||today();
   expanded.clear();sportsOpen=false;
  }catch(e){
-  feedback=e?.name==="AbortError"?"El servidor no respondió. Revisá tu conexión.":(e.message||"No se pudo ingresar.");
+  session=null;screen="login";
+  feedback=e?.message||"No se pudo ingresar. Intentá nuevamente.";
  }finally{
+  if(watchdog!==null)clearTimeout(watchdog);
   busy=false;
   try{render();}
   catch(error){
