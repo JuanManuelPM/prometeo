@@ -105,7 +105,7 @@ function renderMaterials(teacher=false){
 function renderTeacher(){
  const v=session.data,balance=ledger(v),peeps=v.people||[],next=nextSessions(v);
  let out='<main>'+mast()+'<h1 class="headline">Mis clases.</h1><p class="intro">Agenda, materiales y cobros en un solo lugar.</p>';
- out+='<div class="metrics"><div class="metric"><b>'+balance.planned+'</b><small>Clases programadas</small></div><div class="metric"><b>'+balance.done+'</b><small>Clases realizadas</small></div><div class="metric"><b>'+ars(balance.due)+'</b><small>Saldo total por cobrar / crédito</small></div></div>';
+ out+='<div class="metrics teacher"><div class="metric"><b>'+balance.planned+'</b><small>Programadas</small></div><div class="metric"><b>'+balance.done+'</b><small>Realizadas</small></div><div class="metric"><b>'+balance.unpaidCount+'</b><small>Sin cobrar</small></div><div class="metric"><b>'+ars(balance.due)+'</b><small>Saldo total / crédito</small></div></div>';
  out+='<div class="grid-actions">'+button("add-person","+ Alumno","ghost")+button("add-session","+ Clase","solid")+button("add-payment","+ Pago","ghost")+'</div>';
  out+='<section class="section"><div class="section-head"><h2>Próximas.</h2><small>'+next.length+' programadas</small></div>';
  if(!next.length)out+='<p class="empty">Todavía no hay clases programadas.</p>';
@@ -116,9 +116,14 @@ function renderTeacher(){
  out+='</section><section class="section"><div class="section-head"><h2>Alumnos.</h2><small>'+peeps.length+'</small></div>';
  if(!peeps.length)out+='<p class="empty">Agregá un alumno para registrar clases y cobros.</p>';
  if(peeps.length){out+='<table class="table"><thead><tr><th>Alumno</th><th>Clases</th><th>Saldo</th><th></th></tr></thead><tbody>';
-  for(const p of peeps){const l=ledger(v,p.id);out+='<tr><td><strong>'+esc(p.name)+'</strong><div class="row-sub">'+esc(p.note||"")+'</div></td><td>'+l.done+'</td><td class="money">'+ars(l.due)+'</td><td>'+button("person-detail","Ver","link",'data-id="'+esc(p.id)+'"')+'</td></tr>'}
+  for(const p of peeps){const l=ledger(v,p.id);out+='<tr><td><strong>'+esc(p.name)+'</strong><div class="row-sub">'+esc(p.payer?"Responsable: "+p.payer:(p.note||""))+'</div></td><td>'+l.done+'</td><td class="money">'+ars(l.due)+'</td><td>'+button("person-detail","Ver","link",'data-id="'+esc(p.id)+'"')+'</td></tr>'}
   out+='</tbody></table>'}
- out+='</section><section class="section"><div class="section-head"><h2>Biblioteca.</h2><small>'+((catalog.materials||[]).length)+' material(es)</small></div>'+renderMaterials(true)+'<div class="source">Una misma práctica puede asignarse a distintos alumnos sin duplicarla. Las asignaciones todavía no se sincronizan por internet.</div></section>';
+ const families=new Map();
+ for(const p of peeps){if(!p.payer)continue;const key=p.payer.toLocaleLowerCase("es-AR").trim(),due=ledger(v,p.id).due;const old=families.get(key)||{name:p.payer,count:0,due:0};old.count++;old.due+=due;families.set(key,old)}
+ if(families.size){out+='<section class="section"><div class="section-head"><h2>Responsables.</h2><small>'+families.size+'</small></div>';
+ for(const f of families.values())out+=row(f.name,f.count+' alumno(s)', '<strong class="money">'+ars(f.due)+'</strong>');
+ out+='</section>'}
+ out+='<section class="section"><div class="section-head"><h2>Biblioteca.</h2><small>'+((catalog.materials||[]).length)+' material(es)</small></div>'+renderMaterials(true)+'<div class="source">Una misma práctica puede asignarse a distintos alumnos sin duplicarla. Las asignaciones todavía no se sincronizan por internet.</div></section>';
  out+='<section class="section"><div class="section-head"><h2>Movimientos.</h2><small>Historial local</small></div>';
  const movement=[...(v.sessions||[]).filter(x=>x.status==="done").map(x=>({...x,kind:"Clase",amount:x.cents})),...(v.payments||[]).map(x=>({...x,kind:"Pago",amount:-x.cents}))].sort((a,b)=>b.date.localeCompare(a.date));
  for(const m of movement.slice(0,25)){const p=peeps.find(x=>x.id===m.personId);out+=row(m.kind+" · "+(p?.name||"Alumno"),m.date+(m.note?" · "+m.note:""),'<span class="money">'+ars(m.amount)+'</span> '+button("delete-entry","Eliminar","link",'data-id="'+esc(m.id)+'" data-kind="'+esc(m.kind)+'"'))}
@@ -136,7 +141,7 @@ function fld(name,label,type="text",required=true,extra=""){
 function selectPerson(){
  return '<div class="field"><label for="f-personId">Alumno</label><select required name="personId" id="f-personId">'+session.data.people.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join("")+'</select></div>';
 }
-function openAddPerson(){modal("Nuevo alumno",fld("name","Nombre")+fld("note","Nota opcional","text",false),"person")}
+function openAddPerson(){modal("Nuevo alumno",fld("name","Nombre")+fld("payer","Responsable de pago (opcional)","text",false)+fld("note","Nota opcional","text",false),"person")}
 function openClass(){
  if(!session.data.people?.length){openAddPerson();return}
  modal("Nueva clase",selectPerson()+fld("date","Fecha","date",true,'value="'+today()+'"')+
@@ -164,7 +169,7 @@ async function submitData(form){
  try{
   if(kind==="person"){
    const name=capStr(fd.get("name"),90);if(!name)throw Error("Falta el nombre");
-   v.people.push({id:uid(),name,note:capStr(fd.get("note"),160)});
+   v.people.push({id:uid(),name,payer:capStr(fd.get("payer"),90),note:capStr(fd.get("note"),160)});
   }else if(kind==="session"){
    const cents=parseARS(fd.get("amount"));if(!cents)throw Error("El precio debe ser mayor que cero");
    v.sessions.push({id:uid(),personId:String(fd.get("personId")),date:String(fd.get("date")),start:String(fd.get("start")||""),
