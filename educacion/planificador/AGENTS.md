@@ -25,4 +25,4 @@ Extiende las reglas de `/AGENTS.md` de este repositorio y la constitución de PR
 - Guardar contratos, migraciones, tests, README y fuentes con cada capacidad nueva. Distinguir plan/candidato/verificado/servido.
 
 ## Hecho no implementado
-`BLUEPRINT_V2.md` NO significa que login, Estudiantes o cobros ya existan. Al recibir mensaje de implementación, ejecutar, probar y entregar URL real; no anunciar login seguro si todavía es solo visual.
+`BLUEPRINT_V2.md` se ejecutó parcialmente tras recibir `.` + selfie. Portal real `educacion/index.html` publicado, módulo Estudiantes público y panel docente **solo local cifrado**. No hay autenticación cloud, RLS, sincronización ni cuentas entre dispositivos. Consultar `../manifest.json` para estado probado. No anunciar login multi-dispositivo hasta implementar y probar backend seguro.
