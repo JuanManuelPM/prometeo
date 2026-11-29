@@ -42,7 +42,7 @@ function renderLogin(){
   out+='<div class="field"><label for="role">Tipo de perfil local</label><select id="role" name="role"><option value="student">Alumno</option><option value="teacher">Profesor</option></select></div>';
  }
  out+='<div class="field"><label for="pass">Contraseña</label><input id="pass" name="password" type="password" autocomplete="'+(creating?"new-password":"current-password")+'" required minlength="'+(creating?10:1)+'"></div>';
- if(creating)out+='<p class="password-help">Mínimo 10 caracteres. La contraseña cifra los datos guardados en este dispositivo. No se envía a GitHub.</p>';
+ if(creating)out+='<div class="field"><label for="pass2">Repetir contraseña</label><input id="pass2" name="passwordConfirm" type="password" autocomplete="new-password" required minlength="10"></div><p class="password-help">Mínimo 10 caracteres. La contraseña cifra los datos guardados en este dispositivo. No se envía a GitHub.</p>';
  out+='<div class="actionline"><button class="solid" type="submit">'+(busy?"Abriendo...":creating?"Crear acceso local":"Ingresar")+'</button>'+
  '<button class="link" type="button" data-action="'+(creating?"login":"register")+'">'+(creating?"Ya tengo un perfil":"Crear perfil local")+'</button></div></form>';
  out+='<div class="source" style="margin-top:45px">Acceso local cifrado, sin cuentas en la nube. Para entrar desde otro dispositivo hay que importar una copia de seguridad.</div>';
@@ -56,6 +56,7 @@ async function authSubmit(form){
  const fd=new FormData(form),alias=String(fd.get("alias")||""),pass=String(fd.get("password")||"");
  try{
   if(screen==="register"){
+   if(pass!==String(fd.get("passwordConfirm")||""))throw Error("Las contraseñas no coinciden.");
    const role=String(fd.get("role")),display=String(fd.get("display")||"");
    let vault=emptyVault(role);
    if(role==="student")Object.assign(vault,blankStudent());
