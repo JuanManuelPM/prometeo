@@ -2,7 +2,7 @@
 export const VAULT_INDEX="prometeo.educacion.portal.v1.index";
 export const KDF_ITERATIONS=310000;
 const enc=new TextEncoder(),dec=new TextDecoder();
-const b64=bytes=>btoa(String.fromCharCode(...bytes));
+const b64=bytes=>{let text="";for(let i=0;i<bytes.length;i+=32768)text+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(text)};
 const bytes=base64=>Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
 export function listProfiles(){try{let r=JSON.parse(localStorage.getItem(VAULT_INDEX)||"[]");return Array.isArray(r)?r.filter(a=>a&&typeof a==="object").map(a=>({id:a.id,alias:a.alias,role:a.role,display:a.display})):[]}catch{return []}}
 export function normalizeAlias(s){return String(s||"").trim().toLocaleLowerCase("es-AR").normalize("NFKC").replace(/\s+/g," ").slice(0,70)}
