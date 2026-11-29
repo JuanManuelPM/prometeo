@@ -8,7 +8,14 @@ export function ledger(vault,personId=null){
  const earned=sessions.filter(s=>s.status==="done").reduce((a,s)=>a+(Number.isInteger(s.cents)?s.cents:0),0);
  const received=payments.reduce((a,p)=>a+(Number.isInteger(p.cents)?p.cents:0),0);
  const adjusted=adjustments.reduce((a,v)=>a+(Number.isInteger(v.deltaCents)?v.deltaCents:0),0);
- return {earned,received,adjusted,due:earned+adjusted-received,
+ let available=Math.max(0,received-adjusted),unpaidCount=0,partialCount=0;
+ for(const item of sessions.filter(s=>s.status==="done").sort((a,b)=>(a.date||"").localeCompare(b.date||""))){
+  const cost=Number.isInteger(item.cents)?item.cents:0;
+  const left=Math.max(0,cost-available);
+  if(left>0){unpaidCount++;if(available>0)partialCount++}
+  available=Math.max(0,available-cost);
+ }
+ return {earned,received,adjusted,due:earned+adjusted-received,unpaidCount,partialCount,
   planned:sessions.filter(s=>s.status==="planned").length,done:sessions.filter(s=>s.status==="done").length,
   cancelled:sessions.filter(s=>s.status==="cancelled").length,all:sessions.length,people:people.length};
 }
