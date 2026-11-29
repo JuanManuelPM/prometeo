@@ -80,6 +80,10 @@ async function authSubmit(form){
   feedback=e?.name==="AbortError"?"El servidor no respondió. Revisá tu conexión.":(e.message||"No se pudo ingresar.");
  }finally{busy=false;render();}
 }
+function mast(){
+ const display=esc(session?.meta?.display||"");
+ return '<div class="mast"><span class="brand">ALUMNOS</span><div class="small-gap"><span class="userword">'+display+'</span>'+button("logout","Salir","link")+'</div></div>';
+}
 function renderStudent(){
  const v=session.data,now=today();if(!selectedDay)selectedDay=v.selectedDate||now;
  const stSubjects=v.subjects||[],stEvents=v.events||[],next=stEvents.filter(e=>!e.done&&e.date>=now).sort((a,b)=>(a.date+" "+a.start).localeCompare(b.date+" "+b.start))[0];
