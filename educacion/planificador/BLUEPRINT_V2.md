@@ -1,7 +1,7 @@
 # ALUMNOS · Arquitectura de evolución v2 (candidato autorizado para la próxima implementación)
 
 **Fecha de especificación:** 2026-11-29
-**Estado:** PLAN, no implementado ni publicado como función.
+**Estado:** IMPLEMENTACIÓN PARCIAL · portal y paneles locales publicados el 29-11-2026. Auth en nube y sincronización siguen BLOQUEADOS por inspección DB fallida; consultar `educacion/manifest.json` para distinguir SERVED de FUTURO.
 **Propietario:** área Educación de PROMETEO.
 **Frontend servido actual:** `https://juanmanuelpm.github.io/prometeo/educacion/planificador/`
 **Repositorio de publicación:** `JuanManuelPM/prometeo`, rama `gh-pages`.
@@ -138,5 +138,9 @@ Imagen será suministrada en próximo mensaje. No hay archivo todavía. No publi
 - Supabase Auth: https://supabase.com/docs/guides/auth
 - Supabase RLS: https://supabase.com/docs/guides/database/postgres/row-level-security
 
+## 8. Solicitud recibida y ejecución
+El usuario envió `.` y selfie el 29-11-2026. Se publicó `/educacion/`, con ingreso cifrado LOCAL, vista alumno, Estudiantes, plantilla académica, biblioteca pública y espacio docente local. Foto aportada NO publicada por falta de constancia de autorización de la otra persona. Verificar `educacion/manifest.json` y no repetir el proceso de planificación ya ejecutado.
+
+## 9. Instrucciones históricas del disparador (ya cumplido)
 ## 8. Próximo mensaje del usuario
 Si llega "." más selfie, recuperar este documento y AGENTS y ejecutar implementación en orden de seguridad/preservación. La foto es entrada nueva, no permiso automático para ponerla en repo público. Conectar primero navegación/academia y deporte; datos sensibles solo después de validación backend. Trabajar en esta base sin reconstrucción desde cero. Si sólo llega ".", implementar todo lo posible y reportar límites concretos. Guardar commits, migraciones, prueba y recibo. No pedir el historial otra vez.
