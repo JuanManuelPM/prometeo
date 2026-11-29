@@ -35,7 +35,7 @@ function renderLogin(){
  let out='<main><div class="login-shell"><div class="brand">ALUMNOS</div><h1 class="login-title">Entrar.</h1>';
  out+='<p class="login-tagline">Un espacio para estudiar, preparar clases y seguir avanzando.</p>';
  if(feedback)out+=warn(feedback);
- out+='<form id="authForm" class="login-form"><div class="field"><label for="alias">Usuario</label><input id="alias" name="alias" autocomplete="username" required maxlength="70" autocapitalize="none" spellcheck="false" placeholder="jose o colorinche"></div>';
+ out+='<form id="authForm" class="login-form"><div class="field"><label for="alias">Usuario</label><input id="alias" name="alias" autocomplete="username" required maxlength="70" autocapitalize="none" spellcheck="false" placeholder="'+esc(config?.auth?.aliasHint||"Usuario")+'"></div>';
  out+='<div class="field"><label for="pass">Contraseña</label><input id="pass" name="password" type="password" autocomplete="current-password" required></div>';
  out+='<div class="actionline"><button class="solid" type="submit" '+(busy?"disabled":"")+'>'+(busy?"Verificando...":"Ingresar")+'</button></div></form>';
  out+='<p class="source" style="margin-top:35px">Acceso preparado. Los datos se guardan cifrados en este navegador; no se sincronizan automáticamente.</p>';
@@ -56,8 +56,7 @@ async function authorize(alias,password){
   const info=await response.json().catch(()=>null);
   if(!response.ok||!info?.ok)throw Error(response.status===401?"Usuario o contraseña incorrectos.":"No se pudo validar el acceso. Intentá nuevamente.");
   const role=info.role,display=info.display,accepted=info.alias;
-  if(!["student","teacher"].includes(role)||!["jose","colorinche"].includes(accepted))throw Error("Perfil de acceso inválido.");
-  if((accepted==="jose"&&role!=="student")||(accepted==="colorinche"&&role!=="teacher"))throw Error("El servidor devolvió un permiso inesperado.");
+  if(!["student","teacher"].includes(role)||!config?.sampleProfiles?.some(x=>x.alias===accepted&&x.role===role))throw Error("Perfil de acceso inválido.");
   return {alias:accepted,role,display};
  }finally{clearTimeout(timeout);}
 }
