@@ -1,0 +1,238 @@
+/* ALUMNOS · portal v1. Public code, local encrypted data. Never turn a local vault into a claim of cloud authentication. */
+import {listProfiles,createProfile,unlock,persistUnlocked,emptyVault,allLocalEncryptedExport,importEncryptedBackup} from "./auth-local.js";
+import {parseARS,ars,ledger,nextSessions,capStr} from "./finance.js";
+import {sportsCard} from "./sports.js";
+const root=document.getElementById("app"),dialog=document.getElementById("modal"),fileImport=document.getElementById("importVault"),photoInput=document.getElementById("photoInput");
+let config={},studyConfig={},catalog={materials:[]},teams={teams:[]},football=null,session=null,screen="login",expanded=new Set(),selectedDay="",sportsOpen=false,busy=false,feedback="";
+const $=selector=>root.querySelector(selector);
+const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const html=(x)=>esc(x);
+const uid=()=>crypto.randomUUID();
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const fromISO=x=>new Date(x+"T12:00:00");
+const addDays=(d,n)=>{const a=fromISO(d);a.setDate(a.getDate()+n);return a.getFullYear()+"-"+String(a.getMonth()+1).padStart(2,"0")+"-"+String(a.getDate()).padStart(2,"0")};
+const monday=x=>{const d=fromISO(x);return addDays(x,-((d.getDay()+6)%7))};
+const dateLabel=(v,opts={day:"numeric",month:"short"})=>new Intl.DateTimeFormat("es-AR",opts).format(fromISO(v));
+const dateLong=v=>new Intl.DateTimeFormat("es-AR",{weekday:"long",day:"numeric",month:"long"}).format(fromISO(v));
+const button=(action,label,cls="ghost",attrs="")=>'<button class="'+cls+'" type="button" data-action="'+action+'" '+attrs+'>'+esc(label)+'</button>';
+const row=(title,sub,right="")=>'<div class="row"><div><div class="row-title">'+esc(title)+'</div>'+(sub?'<div class="row-sub">'+esc(sub)+'</div>':"")+'</div><div class="row-end">'+right+'</div></div>';
+const sourceLink=(text,url)=>url?'<a class="readmore" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(text)+' ↗</a>':"";
+const warn=text=>'<div class="warn" role="alert">'+esc(text)+'</div>';
+const foot='<p class="foot">Los datos de esta cuenta están cifrados en este navegador. No existe sincronización automática entre dispositivos. Conservá una copia de seguridad.</p>';
+function blankStudent(){
+ const subjects=(studyConfig.starter?.subjects||[]).map(s=>({id:uid(),name:s.name,code:s.key,topics:(s.topics||[]).map(t=>({name:t.name,confirmed:!!t.confirmed}))}));
+ const from=monday(today());const base=new Date().getDay()===0?addDays(from,7):from;
+ const index=new Map(subjects.map(s=>[s.code,s.id]));
+ const events=(studyConfig.starter?.sessions||[]).map(s=>({id:uid(),date:addDays(base,s.day||0),start:s.start||"",duration:s.duration||50,subjectId:index.get(s.subject)||"",title:s.title,note:"",done:false,proposal:true})).filter(e=>e.subjectId);
+ return {subjects,events,selectedDate:base};
+}
+function render(){
+ if(screen==="login"||screen==="register"){renderLogin();return}
+ if(!session){screen="login";renderLogin();return}
+ if(session.meta.role==="teacher")renderTeacher();else renderStudent();
+}
+function renderLogin(){
+ const registered=listProfiles(),creating=screen==="register";
+ let out='<main><div class="login-shell"><div class="brand">ALUMNOS</div><h1 class="login-title">'+(creating?"Crear.":"Entrar.")+'</h1>';
+ out+='<p class="login-tagline">'+(creating?"Un espacio de estudio que empieza en este dispositivo.":"Un espacio para estudiar, preparar clases y seguir avanzando.")+'</p>';
+ if(feedback)out+=warn(feedback);
+ out+='<form id="authForm" class="login-form"><div class="field"><label for="alias">Usuario</label><input id="alias" name="alias" autocomplete="username" required maxlength="70" placeholder="jose / profe"></div>';
+ if(creating){
+  out+='<div class="field"><label for="display">Nombre visible</label><input id="display" name="display" maxlength="90" required placeholder="José"></div>';
+  out+='<div class="field"><label for="role">Tipo de perfil local</label><select id="role" name="role"><option value="student">Alumno</option><option value="teacher">Profesor</option></select></div>';
+ }
+ out+='<div class="field"><label for="pass">Contraseña</label><input id="pass" name="password" type="password" autocomplete="'+(creating?"new-password":"current-password")+'" required minlength="'+(creating?10:1)+'"></div>';
+ if(creating)out+='<p class="password-help">Mínimo 10 caracteres. La contraseña cifra los datos guardados en este dispositivo. No se envía a GitHub.</p>';
+ out+='<div class="actionline"><button class="solid" type="submit">'+(busy?"Abriendo...":creating?"Crear acceso local":"Ingresar")+'</button>'+
+ '<button class="link" type="button" data-action="'+(creating?"login":"register")+'">'+(creating?"Ya tengo un perfil":"Crear perfil local")+'</button></div></form>';
+ out+='<div class="source" style="margin-top:45px">Acceso local cifrado, sin cuentas en la nube. Para entrar desde otro dispositivo hay que importar una copia de seguridad.</div>';
+ out+='<div class="small-gap" style="margin-top:15px">'+button("import-vault","Importar acceso respaldado","link")+'</div>';
+ if(registered.length)out+='<div class="source">'+registered.length+' perfil(es) disponible(s) en este navegador.</div>';
+ out+='</div></main>';
+ root.innerHTML=out;
+}
+async function authSubmit(form){
+ if(busy)return;busy=true;feedback="";
+ const fd=new FormData(form),alias=String(fd.get("alias")||""),pass=String(fd.get("password")||"");
+ try{
+  if(screen==="register"){
+   const role=String(fd.get("role")),display=String(fd.get("display")||"");
+   let vault=emptyVault(role);
+   if(role==="student")Object.assign(vault,blankStudent());
+   session=await createProfile(alias,pass,display,role,vault);
+  }else session=await unlock(alias,pass);
+  screen=session.meta.role==="teacher"?"teacher":"student";
+  selectedDay=session.data.selectedDate||today();expanded.clear();sportsOpen=false;
+ }catch(e){feedback=e.message||"No se pudo ingresar";}
+ finally{busy=false;render()}
+}
+function mast(){return '<div class="mast"><div class="brand">ALUMNOS</div><div class="small-gap"><span class="userword">'+esc(session.meta.display)+'</span>'+button("logout","Salir","link")+'</div></div>'}
+function renderStudent(){
+ const v=session.data,now=today();if(!selectedDay)selectedDay=v.selectedDate||now;
+ const stSubjects=v.subjects||[],stEvents=v.events||[],next=stEvents.filter(e=>!e.done&&e.date>=now).sort((a,b)=>(a.date+" "+a.start).localeCompare(b.date+" "+b.start))[0];
+ let out='<main>'+mast()+'<div class="student-head"><div><h1 class="headline">'+esc(session.meta.display)+'.</h1><p class="intro">Lo próximo, sin distracciones.</p></div>';
+ out+='<div class="photo-wrap">'+(v.photo?'<img class="photo" alt="Fotografía privada del perfil" src="'+esc(v.photo)+'">':'<div class="photo" aria-label="Foto opcional">+</div>')+
+ button("choose-photo",v.photo?"Cambiar foto":"Foto","photo-action")+'</div></div>';
+ out+='<div class="mini">PRÓXIMO ESTUDIO</div>';
+ if(next){const subj=stSubjects.find(s=>s.id===next.subjectId);out+='<div class="highlight"><div class="highlight-meta">'+esc(dateLabel(next.date,{weekday:"long",day:"numeric",month:"long"}))+'</div><div class="highlight-title">'+esc(next.title)+'</div><div class="highlight-meta">'+esc(subj?.name||"Estudio")+' · '+esc(String(next.duration||50))+' min</div><div class="highlight-bottom">'+button("go-day","Ver en la semana","ghost",'data-date="'+esc(next.date)+'"')+'</div></div>'}
+ else out+='<div class="highlight"><div class="highlight-title">Sin sesiones pendientes.</div><div class="highlight-meta">La próxima semana está libre.</div></div>';
+ const base=monday(selectedDay);out+='<section class="section"><div class="section-head"><h2>Semana.</h2><div class="small-gap">'+button("week-prev","‹","ghost")+' '+button("week-next","›","ghost")+'</div></div><div class="days">';
+ const labels=["L","M","M","J","V","S","D"];
+ for(let i=0;i<7;i++){const d=addDays(base,i),chosen=selectedDay===d;out+='<button data-action="day" data-date="'+d+'" class="'+(chosen?"on":"")+'" aria-pressed="'+chosen+'"><span class="d">'+labels[i]+'</span><span class="num">'+fromISO(d).getDate()+'</span>'+(stEvents.some(e=>e.date===d)?'<span class="dot"></span>':'')+'</button>'}
+ out+='</div><div class="mini">'+esc(dateLong(selectedDay))+'</div>';
+ const todays=stEvents.filter(e=>e.date===selectedDay).sort((a,b)=>a.start.localeCompare(b.start));
+ if(!todays.length)out+='<p class="row-sub" style="padding-top:24px">Sin actividades para este día.</p>';
+ for(const e of todays){const subj=stSubjects.find(s=>s.id===e.subjectId);out+=row(e.title,(subj?.name||"Materia")+" · "+(e.start||"Flexible")+" · "+e.duration+" min",button("toggle-study",e.done?"✓ Hecho":"Marcar hecho","link",'data-id="'+esc(e.id)+'"'))}
+ out+='</section><section class="section"><div class="section-head"><h2>Materias.</h2><small>'+stSubjects.length+'</small></div>';
+ for(const s of stSubjects){
+  const open=expanded.has(s.id);out+='<div class="accordion"><button type="button" data-action="expand" data-id="'+esc(s.id)+'" aria-expanded="'+open+'"><span class="accordion-title">'+esc(s.name)+'</span><span class="fold">'+(open?"−":"+")+'</span></button>';
+  if(open){out+='<div class="details">';if(!s.topics.length)out+='<p>Temario pendiente de confirmar.</p>';
+   for(const t of s.topics||[])out+='<div class="topicline"><span>'+esc(t.name)+'</span><span>'+(t.confirmed?"Confirmado":"Por confirmar")+'</span></div>';
+   out+='</div>'}out+='</div>';
+ }
+ out+='</section>';
+ out+='<section class="section"><div class="section-head"><h2>Materiales.</h2><small>Biblioteca común</small></div>';
+ out+=renderMaterials(false);
+ out+='</section>'+sportsCard(football,teams,sportsOpen);
+ out+='<div class="small-gap" style="margin-top:40px">'+button("backup","Guardar copia cifrada","link")+' '+sourceLink("Planificador clásico","./planificador/")+'</div>'+foot+'</main>';
+ root.innerHTML=out;
+}
+function renderMaterials(teacher=false){
+ const rows=catalog.materials||[];if(!rows.length)return '<p class="source">Todavía no hay materiales publicados.</p>';
+ return rows.filter(m=>!m.teacherOnly).map(m=>'<div class="resource"><div><b>'+esc(m.name)+'</b><span>'+esc(m.curriculum||m.subject)+' · '+esc(m.topics?.join(", ")||"")+'</span></div><a href="'+esc(m.url)+'" target="_blank" rel="noopener noreferrer">Abrir ↗</a></div>').join("");
+}
+function renderTeacher(){
+ const v=session.data,balance=ledger(v),peeps=v.people||[],next=nextSessions(v);
+ let out='<main>'+mast()+'<h1 class="headline">Mis clases.</h1><p class="intro">Agenda, materiales y cobros en un solo lugar.</p>';
+ out+='<div class="metrics"><div class="metric"><b>'+balance.planned+'</b><small>Clases programadas</small></div><div class="metric"><b>'+balance.done+'</b><small>Clases realizadas</small></div><div class="metric"><b>'+ars(balance.due)+'</b><small>Saldo total por cobrar / crédito</small></div></div>';
+ out+='<div class="grid-actions">'+button("add-person","+ Alumno","ghost")+button("add-session","+ Clase","solid")+button("add-payment","+ Pago","ghost")+'</div>';
+ out+='<section class="section"><div class="section-head"><h2>Próximas.</h2><small>'+next.length+' programadas</small></div>';
+ if(!next.length)out+='<p class="empty">Todavía no hay clases programadas.</p>';
+ for(const s of next.slice(0,16)){
+  const p=peeps.find(x=>x.id===s.personId);out+=row(p?.name||"Alumno",s.date+" · "+(s.start||"Sin hora")+" · "+(s.subject||"Clase")+" · "+ars(s.cents),
+  button("class-done","Hecha","link",'data-id="'+esc(s.id)+'"')+' '+button("class-cancel","Cancelar","link",'data-id="'+esc(s.id)+'"'));
+ }
+ out+='</section><section class="section"><div class="section-head"><h2>Alumnos.</h2><small>'+peeps.length+'</small></div>';
+ if(!peeps.length)out+='<p class="empty">Agregá un alumno para registrar clases y cobros.</p>';
+ if(peeps.length){out+='<table class="table"><thead><tr><th>Alumno</th><th>Clases</th><th>Saldo</th><th></th></tr></thead><tbody>';
+  for(const p of peeps){const l=ledger(v,p.id);out+='<tr><td><strong>'+esc(p.name)+'</strong><div class="row-sub">'+esc(p.note||"")+'</div></td><td>'+l.done+'</td><td class="money">'+ars(l.due)+'</td><td>'+button("person-detail","Ver","link",'data-id="'+esc(p.id)+'"')+'</td></tr>'}
+  out+='</tbody></table>'}
+ out+='</section><section class="section"><div class="section-head"><h2>Biblioteca.</h2><small>'+((catalog.materials||[]).length)+' material(es)</small></div>'+renderMaterials(true)+'<div class="source">Una misma práctica puede asignarse a distintos alumnos sin duplicarla. Las asignaciones todavía no se sincronizan por internet.</div></section>';
+ out+='<section class="section"><div class="section-head"><h2>Movimientos.</h2><small>Historial local</small></div>';
+ const movement=[...(v.sessions||[]).filter(x=>x.status==="done").map(x=>({...x,kind:"Clase",amount:x.cents})),...(v.payments||[]).map(x=>({...x,kind:"Pago",amount:-x.cents}))].sort((a,b)=>b.date.localeCompare(a.date));
+ for(const m of movement.slice(0,25)){const p=peeps.find(x=>x.id===m.personId);out+=row(m.kind+" · "+(p?.name||"Alumno"),m.date+(m.note?" · "+m.note:""),'<span class="money">'+ars(m.amount)+'</span> '+button("delete-entry","Eliminar","link",'data-id="'+esc(m.id)+'" data-kind="'+esc(m.kind)+'"'))}
+ if(!movement.length)out+='<p class="empty">Sin movimientos registrados.</p>';
+ out+='</section><div class="grid-actions" style="margin-top:38px">'+button("backup","Exportar copia cifrada","ghost")+sourceLink("Planificador semanal","./planificador/")+'</div>'+foot+'</main>';
+ root.innerHTML=out;
+}
+function modal(title,fields,submitType,del=""){
+ dialog.innerHTML='<button class="close" type="button" data-action="close-dialog" aria-label="Cerrar">×</button><h2>'+esc(title)+'</h2><form id="dataForm" data-kind="'+submitType+'">'+fields+'<div class="dialog-actions">'+button("close-dialog","Cancelar","ghost")+'<button class="solid" type="submit">Guardar</button></div></form>';
+ dialog.showModal();
+}
+function fld(name,label,type="text",required=true,extra=""){
+ return '<div class="field"><label for="f-'+name+'">'+esc(label)+'</label><input name="'+name+'" id="f-'+name+'" type="'+type+'" '+(required?"required":"")+' '+extra+'></div>';
+}
+function selectPerson(){
+ return '<div class="field"><label for="f-personId">Alumno</label><select required name="personId" id="f-personId">'+session.data.people.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join("")+'</select></div>';
+}
+function openAddPerson(){modal("Nuevo alumno",fld("name","Nombre")+fld("note","Nota opcional","text",false),"person")}
+function openClass(){
+ if(!session.data.people?.length){openAddPerson();return}
+ modal("Nueva clase",selectPerson()+fld("date","Fecha","date",true,'value="'+today()+'"')+
+ '<div class="form-grid">'+fld("start","Hora","time",true,'value="16:00"')+fld("amount","Precio acordado (ARS)","text",true,'placeholder="12000" inputmode="decimal"')+'</div>'+
+ fld("subject","Materia / objetivo","text",false)+
+ '<div class="field"><label for="f-status">Estado</label><select id="f-status" name="status"><option value="planned">Programada</option><option value="done">Realizada</option><option value="cancelled">Cancelada</option></select></div>',"session");
+}
+function openPayment(){
+ if(!session.data.people?.length){openAddPerson();return}
+ modal("Registrar pago",selectPerson()+fld("date","Fecha","date",true,'value="'+today()+'"')+
+ fld("amount","Importe recibido (ARS)","text",true,'inputmode="decimal" placeholder="12000"')+fld("note","Referencia / nota","text",false),"payment");
+}
+function openPersonDetail(id){
+ const p=session.data.people.find(x=>x.id===id);if(!p)return;
+ const l=ledger(session.data,id),items=(session.data.sessions||[]).filter(x=>x.personId===id).sort((a,b)=>b.date.localeCompare(a.date));
+ let content='<p><strong>'+esc(p.name)+'</strong></p><div class="metrics"><div class="metric"><b>'+l.done+'</b><small>Dadas</small></div><div class="metric"><b>'+ars(l.received)+'</b><small>Cobrado</small></div><div class="metric"><b>'+ars(l.due)+'</b><small>Saldo</small></div></div>';
+ content+='<div class="source">'+items.slice(0,12).map(x=>esc(x.date+" · "+x.status+" · "+ars(x.cents))).join("<br>")+'</div>';
+ content+='<div class="dialog-actions">'+button("close-dialog","Cerrar","ghost")+button("add-session","+ Clase","ghost")+button("add-payment","+ Pago","solid")+'</div>';
+ dialog.innerHTML='<button class="close" data-action="close-dialog">×</button><h2>Alumno.</h2>'+content;dialog.showModal();
+}
+async function persist(){try{await persistUnlocked(session);feedback="";return true}catch(e){feedback="No se pudo guardar la información cifrada. "+e.message;return false}}
+async function submitData(form){
+ if(!session||session.meta.role!=="teacher")return;
+ const fd=new FormData(form),kind=form.dataset.kind,v=session.data;
+ try{
+  if(kind==="person"){
+   const name=capStr(fd.get("name"),90);if(!name)throw Error("Falta el nombre");
+   v.people.push({id:uid(),name,note:capStr(fd.get("note"),160)});
+  }else if(kind==="session"){
+   const cents=parseARS(fd.get("amount"));if(!cents)throw Error("El precio debe ser mayor que cero");
+   v.sessions.push({id:uid(),personId:String(fd.get("personId")),date:String(fd.get("date")),start:String(fd.get("start")||""),
+    status:String(fd.get("status")),cents,subject:capStr(fd.get("subject"),130),note:""});
+  }else if(kind==="payment"){
+   const cents=parseARS(fd.get("amount"));if(!cents)throw Error("El pago debe ser mayor que cero");
+   v.payments.push({id:uid(),personId:String(fd.get("personId")),date:String(fd.get("date")),cents,note:capStr(fd.get("note"),200)});
+  }
+  await persist();dialog.close();render();
+ }catch(e){window.alert(e.message||"No se pudo guardar")}
+}
+function downloadBackup(){
+ const text=allLocalEncryptedExport(),a=document.createElement("a");
+ const link=URL.createObjectURL(new Blob([text],{type:"application/json"}));
+ a.href=link;a.download="alumnos-perfiles-cifrados-"+today()+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(link),1200);
+}
+function photoChooser(){if(session?.meta.role!=="student")return;photoInput.click()}
+photoInput.addEventListener("change",async e=>{
+ const f=e.target.files?.[0];e.target.value="";if(!f||!session||session.meta.role!=="student")return;
+ if(!window.confirm("¿Tenés autorización de las personas fotografiadas para guardar esta foto en este dispositivo? No se publicará en internet."))return;
+ if(!/^image\/(jpeg|png|webp)$/.test(f.type)||f.size>6e6){window.alert("Usá una foto JPG, PNG o WebP de menos de 6 MB.");return}
+ try{
+  const image=await createImageBitmap(f),canvas=document.createElement("canvas");
+  const max=600,ratio=Math.min(1,max/Math.max(image.width,image.height));canvas.width=Math.round(image.width*ratio);canvas.height=Math.round(image.height*ratio);
+  canvas.getContext("2d").drawImage(image,0,0,canvas.width,canvas.height);
+  session.data.photo=canvas.toDataURL("image/jpeg",.72);image.close();await persist();render();
+ }catch(e){window.alert("No se pudo preparar la foto.")}
+});
+fileImport.addEventListener("change",async e=>{
+ const f=e.target.files?.[0];e.target.value="";if(!f)return;
+ try{
+  if(f.size>3000000)throw Error("Archivo demasiado grande");
+  if(!window.confirm("¿Importar los perfiles cifrados de este archivo? Se requiere la contraseña correspondiente para abrirlos."))return;
+  importEncryptedBackup(await f.text());feedback="Importado. Ingresá con tu contraseña.";screen="login";session=null;render();
+ }catch(e){window.alert(e.message)}
+});
+root.addEventListener("click",async e=>{
+ const b=e.target.closest("[data-action]");if(!b)return;
+ const a=b.dataset.action,id=b.dataset.id;
+ if(a==="login"||a==="register"){feedback="";screen=a;render();return}
+ if(a==="logout"){session=null;screen="login";feedback="";render();return}
+ if(a==="import-vault"){fileImport.click();return}
+ if(a==="choose-photo"){photoChooser();return}
+ if(a==="toggle-sports"){sportsOpen=!sportsOpen;render();return}
+ if(a==="expand"){expanded.has(id)?expanded.delete(id):expanded.add(id);render();return}
+ if(a==="go-day"||a==="day"){selectedDay=b.dataset.date;session.data.selectedDate=selectedDay;await persist();render();return}
+ if(a==="week-prev"||a==="week-next"){selectedDay=addDays(monday(selectedDay),a==="week-prev"?-7:7);session.data.selectedDate=selectedDay;await persist();render();return}
+ if(a==="toggle-study"){const row=session.data.events.find(x=>x.id===id);if(row){row.done=!row.done;await persist();render()}return}
+ if(a==="backup"){downloadBackup();return}
+ if(a==="add-person"){dialog.open&&dialog.close();openAddPerson();return}
+ if(a==="add-session"){dialog.open&&dialog.close();openClass();return}
+ if(a==="add-payment"){dialog.open&&dialog.close();openPayment();return}
+ if(a==="person-detail"){openPersonDetail(id);return}
+ if(a==="class-done"||a==="class-cancel"){const row=session.data.sessions.find(x=>x.id===id);if(row){row.status=a==="class-done"?"done":"cancelled";await persist();render()}return}
+ if(a==="delete-entry"){if(!window.confirm("¿Eliminar este movimiento?"))return;const prop=b.dataset.kind==="Pago"?"payments":"sessions";session.data[prop]=session.data[prop].filter(v=>v.id!==id);await persist();render();return}
+});
+document.addEventListener("click",e=>{const b=e.target.closest('button[data-action="close-dialog"]');if(b)dialog.close()});
+document.addEventListener("submit",async e=>{
+ if(e.target.id==="authForm"){e.preventDefault();await authSubmit(e.target)}
+ if(e.target.id==="dataForm"){e.preventDefault();await submitData(e.target)}
+});
+dialog.addEventListener("click",e=>{if(e.target===dialog)dialog.close()});
+async function load(){
+ try{
+  const links=["./portal-config.json","./planificador/config.json","./materiales/catalogo.json","../shared/education/sports/v1/teams.json","../shared/education/sports/v1/estudiantes-2026.json"];
+  const all=await Promise.all(links.map(async u=>{const r=await fetch(u,{cache:"no-store"});if(!r.ok)throw Error(u+" HTTP "+r.status);return r.json()}));
+  [config,studyConfig,catalog,teams,football]=all;
+  if(config.schema!=="alumnos-portal-config/v1"||!Array.isArray(studyConfig.starter?.subjects))throw Error("Config inválida");
+  screen=listProfiles().length?"login":"register";render();
+ }catch(e){root.innerHTML='<main><div class="brand">ALUMNOS</div>'+warn("La página no pudo cargar sus módulos. Revisá la conexión e intentá de nuevo.")+'</main>';console.error(e)}
+}
+load();
