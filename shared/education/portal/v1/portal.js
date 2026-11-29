@@ -32,42 +32,57 @@ function render(){
  if(session.meta.role==="teacher")renderTeacher();else renderStudent();
 }
 function renderLogin(){
- const registered=listProfiles(),creating=screen==="register";
- let out='<main><div class="login-shell"><div class="brand">ALUMNOS</div><h1 class="login-title">'+(creating?"Crear.":"Entrar.")+'</h1>';
- out+='<p class="login-tagline">'+(creating?"Un espacio de estudio que empieza en este dispositivo.":"Un espacio para estudiar, preparar clases y seguir avanzando.")+'</p>';
+ let out='<main><div class="login-shell"><div class="brand">ALUMNOS</div><h1 class="login-title">Entrar.</h1>';
+ out+='<p class="login-tagline">Un espacio para estudiar, preparar clases y seguir avanzando.</p>';
  if(feedback)out+=warn(feedback);
- out+='<form id="authForm" class="login-form"><div class="field"><label for="alias">Usuario</label><input id="alias" name="alias" autocomplete="username" required maxlength="70" placeholder="jose / profe"></div>';
- if(creating){
-  out+='<div class="field"><label for="display">Nombre visible</label><input id="display" name="display" maxlength="90" required placeholder="José"></div>';
-  out+='<div class="field"><label for="role">Tipo de perfil local</label><select id="role" name="role"><option value="student">Alumno</option><option value="teacher">Profesor</option></select></div>';
- }
- out+='<div class="field"><label for="pass">Contraseña</label><input id="pass" name="password" type="password" autocomplete="'+(creating?"new-password":"current-password")+'" required minlength="'+(creating?10:1)+'"></div>';
- if(creating)out+='<div class="field"><label for="pass2">Repetir contraseña</label><input id="pass2" name="passwordConfirm" type="password" autocomplete="new-password" required minlength="10"></div><p class="password-help">Mínimo 10 caracteres. La contraseña cifra los datos guardados en este dispositivo. No se envía a GitHub.</p>';
- out+='<div class="actionline"><button class="solid" type="submit">'+(busy?"Abriendo...":creating?"Crear acceso local":"Ingresar")+'</button>'+
- '<button class="link" type="button" data-action="'+(creating?"login":"register")+'">'+(creating?"Ya tengo un perfil":"Crear perfil local")+'</button></div></form>';
- out+='<div class="source" style="margin-top:45px">Acceso local cifrado, sin cuentas en la nube. Para entrar desde otro dispositivo hay que importar una copia de seguridad.</div>';
- out+='<div class="small-gap" style="margin-top:15px">'+button("import-vault","Importar acceso respaldado","link")+'</div>';
- if(registered.length)out+='<div class="source">'+registered.length+' perfil(es) disponible(s) en este navegador.</div>';
+ out+='<form id="authForm" class="login-form"><div class="field"><label for="alias">Usuario</label><input id="alias" name="alias" autocomplete="username" required maxlength="70" autocapitalize="none" spellcheck="false" placeholder="jose o colorinche"></div>';
+ out+='<div class="field"><label for="pass">Contraseña</label><input id="pass" name="password" type="password" autocomplete="current-password" required></div>';
+ out+='<div class="actionline"><button class="solid" type="submit" '+(busy?"disabled":"")+'>'+(busy?"Verificando...":"Ingresar")+'</button></div></form>';
+ out+='<p class="source" style="margin-top:35px">Acceso preparado. Los datos se guardan cifrados en este navegador; no se sincronizan automáticamente.</p>';
+ out+='<div class="small-gap" style="margin-top:15px">'+button("import-vault","Importar copia cifrada","link")+'</div>';
  out+='</div></main>';
  root.innerHTML=out;
 }
-async function authSubmit(form){
- if(busy)return;busy=true;feedback="";
- const fd=new FormData(form),alias=String(fd.get("alias")||""),pass=String(fd.get("password")||"");
+async function authorize(alias,password){
+ const endpoint=config?.auth?.endpoint;
+ if(typeof endpoint!=="string"||!endpoint.startsWith("https://")||!endpoint.includes("/functions/v1/alumnos-local-login-v1"))throw Error("No se configuró la validación de accesos.");
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),14000);
  try{
-  if(screen==="register"){
-   if(pass!==String(fd.get("passwordConfirm")||""))throw Error("Las contraseñas no coinciden.");
-   const role=String(fd.get("role")),display=String(fd.get("display")||"");
-   let vault=emptyVault(role);
-   if(role==="student")Object.assign(vault,blankStudent());
-   session=await createProfile(alias,pass,display,role,vault);
-  }else session=await unlock(alias,pass);
-  screen=session.meta.role==="teacher"?"teacher":"student";
-  selectedDay=session.data.selectedDate||today();expanded.clear();sportsOpen=false;
- }catch(e){feedback=e.message||"No se pudo ingresar";}
- finally{busy=false;render()}
+  const response=await fetch(endpoint,{
+   method:"POST",mode:"cors",cache:"no-store",credentials:"omit",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({alias,password}),signal:controller.signal
+  });
+  const info=await response.json().catch(()=>null);
+  if(!response.ok||!info?.ok)throw Error(response.status===401?"Usuario o contraseña incorrectos.":"No se pudo validar el acceso. Intentá nuevamente.");
+  const role=info.role,display=info.display,accepted=info.alias;
+  if(!["student","teacher"].includes(role)||!["jose","colorinche"].includes(accepted))throw Error("Perfil de acceso inválido.");
+  if((accepted==="jose"&&role!=="student")||(accepted==="colorinche"&&role!=="teacher"))throw Error("El servidor devolvió un permiso inesperado.");
+  return {alias:accepted,role,display};
+ }finally{clearTimeout(timeout);}
 }
-function mast(){return '<div class="mast"><div class="brand">ALUMNOS</div><div class="small-gap"><span class="userword">'+esc(session.meta.display)+'</span>'+button("logout","Salir","link")+'</div></div>'}
+async function authSubmit(form){
+ if(busy)return;
+ busy=true;feedback="";
+ const fd=new FormData(form),alias=String(fd.get("alias")||"").trim(),pass=String(fd.get("password")||"");
+ try{
+  const identity=await authorize(alias,pass);
+  const existing=listProfiles().find(p=>p.alias===identity.alias);
+  if(existing){
+   if(existing.role!==identity.role)throw Error("Hay un perfil local anterior con otro tipo de cuenta. Conservá una copia antes de migrarlo.");
+   session=await unlock(identity.alias,pass);
+  }else{
+   const vault=emptyVault(identity.role);
+   if(identity.role==="student")Object.assign(vault,blankStudent());
+   session=await createProfile(identity.alias,pass,identity.display,identity.role,vault);
+  }
+  screen=identity.role==="teacher"?"teacher":"student";
+  selectedDay=session.data.selectedDate||today();
+  expanded.clear();sportsOpen=false;
+ }catch(e){
+  feedback=e?.name==="AbortError"?"El servidor no respondió. Revisá tu conexión.":(e.message||"No se pudo ingresar.");
+ }finally{busy=false;render();}
+}
 function renderStudent(){
  const v=session.data,now=today();if(!selectedDay)selectedDay=v.selectedDate||now;
  const stSubjects=v.subjects||[],stEvents=v.events||[],next=stEvents.filter(e=>!e.done&&e.date>=now).sort((a,b)=>(a.date+" "+a.start).localeCompare(b.date+" "+b.start))[0];
@@ -209,7 +224,7 @@ fileImport.addEventListener("change",async e=>{
 root.addEventListener("click",async e=>{
  const b=e.target.closest("[data-action]");if(!b)return;
  const a=b.dataset.action,id=b.dataset.id;
- if(a==="login"||a==="register"){feedback="";screen=a;render();return}
+ if(a==="login"){feedback="";screen="login";render();return}
  if(a==="logout"){session=null;screen="login";feedback="";render();return}
  if(a==="import-vault"){fileImport.click();return}
  if(a==="choose-photo"){photoChooser();return}
@@ -238,7 +253,7 @@ async function load(){
   const all=await Promise.all(links.map(async u=>{const r=await fetch(u,{cache:"no-store"});if(!r.ok)throw Error(u+" HTTP "+r.status);return r.json()}));
   [config,studyConfig,catalog,teams,football]=all;
   if(config.schema!=="alumnos-portal-config/v1"||!Array.isArray(studyConfig.starter?.subjects))throw Error("Config inválida");
-  screen=listProfiles().length?"login":"register";render();
+  screen="login";render();
  }catch(e){root.innerHTML='<main><div class="brand">ALUMNOS</div>'+warn("La página no pudo cargar sus módulos. Revisá la conexión e intentá de nuevo.")+'</main>';console.error(e)}
 }
 load();
