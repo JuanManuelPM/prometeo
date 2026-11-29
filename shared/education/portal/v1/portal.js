@@ -1,5 +1,5 @@
 /* ALUMNOS · portal v1. Public code, local encrypted data. Never turn a local vault into a claim of cloud authentication. */
-import {listProfiles,createProfile,unlock,persistUnlocked,emptyVault,allLocalEncryptedExport,importEncryptedBackup} from "./auth-local.js";
+import {listProfiles,createProfile,unlock,persistUnlocked,emptyVault,exportEncryptedProfile,importEncryptedBackup} from "./auth-local.js";
 import {parseARS,ars,ledger,nextSessions,capStr} from "./finance.js";
 import {sportsCard} from "./sports.js";
 const root=document.getElementById("app"),dialog=document.getElementById("modal"),fileImport=document.getElementById("importVault"),photoInput=document.getElementById("photoInput");
@@ -176,9 +176,9 @@ async function submitData(form){
  }catch(e){window.alert(e.message||"No se pudo guardar")}
 }
 function downloadBackup(){
- const text=allLocalEncryptedExport(),a=document.createElement("a");
+ const text=exportEncryptedProfile(session.meta.id),a=document.createElement("a");
  const link=URL.createObjectURL(new Blob([text],{type:"application/json"}));
- a.href=link;a.download="alumnos-perfiles-cifrados-"+today()+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(link),1200);
+ a.href=link;a.download="alumnos-"+session.meta.alias+"-"+today()+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(link),1200);
 }
 function photoChooser(){if(session?.meta.role!=="student")return;photoInput.click()}
 photoInput.addEventListener("change",async e=>{
