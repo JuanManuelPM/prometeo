@@ -25,3 +25,17 @@ Audit real Auth backend and RLS before allowing private multi-device teacher/stu
 
 ## Photo
 A selfie was supplied in the chat but has NOT been published; photo upload in the student's browser asks for authorization and encrypts the reduced image locally. Public sharing requires consent appropriate to everyone pictured.
+
+
+## Interfaz mínima obligatoria (29-11-2026, V9)
+
+La indicación humana más reciente rechaza expresamente la portada de José con nombre gigante, fotografía vacía, frase motivacional, bloque duplicado de próximo estudio, encabezados enormes, bloques de texto y notas al pie. **No recuperarlos** en siguientes iteraciones.
+
+- El panel de alumno abre directamente con mes + navegación, 7 días y tareas del día, en una sola superficie sin tarjetas ni encabezado de identidad.
+- Materias, materiales y Estudiantes están cerrados inicialmente como filas compactas; solo se revela su contenido tras tocar. Los logos son pequeños.
+- No mostrar nombre propio, foto, instrucciones, descripción de la plataforma, sincronización, nota legal ni exportación permanentemente. Las opciones de salir y copia quedan bajo «⋯».
+- El panel docente sigue el mismo lenguaje compacto y conserva acciones reales de clases, pagos y alumnos.
+- Los datos previos y la fotografía guardada localmente **se conservan**, simplemente dejan de aparecer en la portada. No migrar ni borrar por motivos visuales.
+- Textos de interfaz académica residen en `educacion/portal-config.json`, materias/agenda en `educacion/planificador/config.json`; mantener diseño separado de datos.
+- Código visual compartido: `shared/education/portal/v1/portal.js` + `portal.css`; deportes: `sports.js`. Cambiarlo una vez, no por alumno.
+- Para QA comprobar en dispositivo móvil el primer pantallazo, apertura de cada sección, marcado de actividad, fechas, login y vuelta atrás. Un test sintáctico no equivale a prueba en el navegador.
