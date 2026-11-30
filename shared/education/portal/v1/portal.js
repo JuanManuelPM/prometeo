@@ -168,32 +168,52 @@ function renderMaterials(teacher=false){
  return rows.map(m=>'<div class="resource"><div><b>'+esc(m.name)+'</b>'+(teacher?'<span>'+esc(m.curriculum||m.subject)+' · '+esc(m.topics?.join(", ")||"")+'</span>':'')+'</div><a href="'+esc(m.url)+'" target="_blank" rel="noopener noreferrer" aria-label="Abrir '+esc(m.name)+'">↗</a></div>').join("");
 }
 function renderTeacher(){
- const v=session.data,balance=ledger(v),peeps=v.people||[],next=nextSessions(v);
- let out='<main>'+mast()+'<h1 class="headline">Mis clases.</h1><p class="intro">Agenda, materiales y cobros en un solo lugar.</p>';
- out+='<div class="metrics teacher"><div class="metric"><b>'+balance.planned+'</b><small>Programadas</small></div><div class="metric"><b>'+balance.done+'</b><small>Realizadas</small></div><div class="metric"><b>'+balance.unpaidCount+'</b><small>Sin cobrar</small></div><div class="metric"><b>'+ars(balance.due)+'</b><small>Saldo total / crédito</small></div></div>';
- out+='<div class="grid-actions">'+button("add-person","+ Alumno","ghost")+button("add-session","+ Clase","solid")+button("add-payment","+ Pago","ghost")+'</div>';
- out+='<section class="section"><div class="section-head"><h2>Próximas.</h2><small>'+next.length+' programadas</small></div>';
- if(!next.length)out+='<p class="empty">Todavía no hay clases programadas.</p>';
- for(const s of next.slice(0,16)){
-  const p=peeps.find(x=>x.id===s.personId);out+=row(p?.name||"Alumno",s.date+" · "+(s.start||"Sin hora")+" · "+(s.subject||"Clase")+" · "+ars(s.cents),
-  button("class-done","Hecha","link",'data-id="'+esc(s.id)+'"')+' '+button("class-cancel","Cancelar","link",'data-id="'+esc(s.id)+'"'));
+ const v=session.data,people=v.people||[],balance=ledger(v),next=nextSessions(v);
+ const month=new Intl.DateTimeFormat("es-AR",{month:"long",year:"numeric"}).format(new Date());
+ let out='<main class="student-min teacher-min">';
+ out+='<div class="student-nav"><span class="student-month">'+esc(month)+'</span><div class="student-nav-actions">'+button("expand",expanded.has("__settings")?"×":"⋯","min-icon min-settings",'data-id="__settings"')+'</div></div>';
+ if(expanded.has("__settings"))out+='<div class="student-utilities">'+button("backup","Exportar copia","link")+button("logout","Salir","link")+'</div>';
+ out+='<div class="teacher-balance"><span>Pendiente</span><strong>'+ars(balance.due)+'</strong><small>'+balance.unpaidCount+' sin cobrar</small></div>';
+ out+='<div class="teacher-actions">'+button("add-session","+ Clase","ghost")+button("add-payment","+ Pago","ghost")+button("add-person","+ Alumno","ghost")+'</div>';
+ out+='<div class="teacher-schedule">';
+ if(!next.length)out+='<div class="student-empty">Sin próximas clases</div>';
+ for(const item of next.slice(0,16)){
+  const p=people.find(x=>x.id===item.personId);
+  out+='<div class="teacher-lesson"><div class="teacher-lesson-date">'+esc(dateLabel(item.date))+'<small>'+esc(item.start||"")+'</small></div><div class="teacher-lesson-main"><strong>'+esc(p?.name||"Alumno")+'</strong><small>'+esc(item.subject||"Clase")+'</small></div><div class="teacher-lesson-actions">'+button("class-done","✓","min-icon",'data-id="'+esc(item.id)+'" aria-label="Hecha"')+button("class-cancel","×","min-icon",'data-id="'+esc(item.id)+'" aria-label="Cancelar"')+'</div></div>';
  }
- out+='</section><section class="section"><div class="section-head"><h2>Alumnos.</h2><small>'+peeps.length+'</small></div>';
- if(!peeps.length)out+='<p class="empty">Agregá un alumno para registrar clases y cobros.</p>';
- if(peeps.length){out+='<table class="table"><thead><tr><th>Alumno</th><th>Clases</th><th>Saldo</th><th></th></tr></thead><tbody>';
-  for(const p of peeps){const l=ledger(v,p.id);out+='<tr><td><strong>'+esc(p.name)+'</strong><div class="row-sub">'+esc(p.payer?"Responsable: "+p.payer:(p.note||""))+'</div></td><td>'+l.done+'</td><td class="money">'+ars(l.due)+'</td><td>'+button("person-detail","Ver","link",'data-id="'+esc(p.id)+'"')+'</td></tr>'}
-  out+='</tbody></table>'}
- const families=new Map();
- for(const p of peeps){if(!p.payer)continue;const key=p.payer.toLocaleLowerCase("es-AR").trim(),due=ledger(v,p.id).due;const old=families.get(key)||{name:p.payer,count:0,due:0};old.count++;old.due+=due;families.set(key,old)}
- if(families.size){out+='<section class="section"><div class="section-head"><h2>Responsables.</h2><small>'+families.size+'</small></div>';
- for(const f of families.values())out+=row(f.name,f.count+' alumno(s)', '<strong class="money">'+ars(f.due)+'</strong>');
- out+='</section>'}
- out+='<section class="section"><div class="section-head"><h2>Biblioteca.</h2><small>'+((catalog.materials||[]).length)+' material(es)</small></div>'+renderMaterials(true)+'<div class="source">Una misma práctica puede asignarse a distintos alumnos sin duplicarla. Las asignaciones todavía no se sincronizan por internet.</div></section>';
- out+='<section class="section"><div class="section-head"><h2>Movimientos.</h2><small>Historial local</small></div>';
- const movement=[...(v.sessions||[]).filter(x=>x.status==="done").map(x=>({...x,kind:"Clase",amount:x.cents})),...(v.payments||[]).map(x=>({...x,kind:"Pago",amount:-x.cents}))].sort((a,b)=>b.date.localeCompare(a.date));
- for(const m of movement.slice(0,25)){const p=peeps.find(x=>x.id===m.personId);out+=row(m.kind+" · "+(p?.name||"Alumno"),m.date+(m.note?" · "+m.note:""),'<span class="money">'+ars(m.amount)+'</span> '+button("delete-entry","Eliminar","link",'data-id="'+esc(m.id)+'" data-kind="'+esc(m.kind)+'"'))}
- if(!movement.length)out+='<p class="empty">Sin movimientos registrados.</p>';
- out+='</section><div class="grid-actions" style="margin-top:38px">'+button("backup","Exportar copia cifrada","ghost")+sourceLink("Planificador semanal","./planificador/")+'</div>'+foot+'</main>';
+ out+='</div>';
+ const parts=[
+  {id:"__people",label:"Alumnos",count:people.length},
+  {id:"__movement",label:"Movimientos",count:(v.payments||[]).length+(v.sessions||[]).filter(x=>x.status==="done").length},
+  {id:"__library",label:"Materiales",count:(catalog.materials||[]).length}
+ ];
+ out+='<div class="student-sections">';
+ for(const part of parts){
+  const opened=expanded.has(part.id);
+  out+='<section class="student-section"><button type="button" class="student-fold" data-action="expand" data-id="'+part.id+'" aria-expanded="'+opened+'"><span>'+part.label+'</span><span class="student-fold-end"><span class="student-qty">'+part.count+'</span><span class="student-chevron">'+(opened?"−":"+")+'</span></span></button>';
+  if(opened&&part.id==="__people"){
+   out+='<div class="teacher-detail">';
+   if(!people.length)out+='<div class="student-muted">Sin alumnos</div>';
+   for(const p of people){
+    const one=ledger(v,p.id);
+    out+='<div class="teacher-person"><div><strong>'+esc(p.name)+'</strong><small>'+esc(p.payer||"")+'</small></div><span>'+ars(one.due)+'</span>'+button("person-detail","›","min-icon",'data-id="'+esc(p.id)+'"')+'</div>';
+   }
+   out+='</div>';
+  }
+  if(opened&&part.id==="__movement"){
+   const movement=[...(v.sessions||[]).filter(x=>x.status==="done").map(x=>({...x,kind:"Clase",amount:x.cents})),...(v.payments||[]).map(x=>({...x,kind:"Pago",amount:-x.cents}))].sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+   out+='<div class="teacher-detail">';
+   if(!movement.length)out+='<div class="student-muted">Sin movimientos</div>';
+   for(const m of movement.slice(0,40)){
+    const p=people.find(x=>x.id===m.personId);
+    out+='<div class="teacher-person"><div><strong>'+esc(p?.name||"Alumno")+'</strong><small>'+esc(m.kind+" · "+m.date)+'</small></div><span>'+ars(m.amount)+'</span>'+button("delete-entry","×","min-icon",'data-id="'+esc(m.id)+'" data-kind="'+esc(m.kind)+'"')+'</div>';
+   }
+   out+='</div>';
+  }
+  if(opened&&part.id==="__library")out+='<div class="student-resources">'+renderMaterials(false)+'</div>';
+  out+='</section>';
+ }
+ out+='</div></main>';
  root.innerHTML=out;
 }
 function modal(title,fields,submitType,del=""){
