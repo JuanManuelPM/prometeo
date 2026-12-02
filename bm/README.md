@@ -1,3 +1,15 @@
+# BLACK MESA · VALIDACIÓN V10
+
+**Si V10 ya está instalado:** conectar el Verbatim de instalación anterior (NO el respaldo) y el cargador. Copiar únicamente este bloque. Pegar en terminal con Ctrl+Shift+V y Enter. No hay que configurar el instalador virtual manualmente.
+
+```bash
+(set -o pipefail; wget -O ~/bm-lab.b64 https://raw.githubusercontent.com/JuanManuelPM/prometeo/cde34f112ed648377a3a8dfab39293b5f6bfa55a/blackmesa/v10/validar.sh.gz.b64 && base64 -d ~/bm-lab.b64 | gzip -d > ~/bm-lab.sh && printf '%s  %s\n' e921eca0d590af500f28f89168a68bea6a4a1088eb35cd08647da8523bb2c5f0 "$HOME/bm-lab.sh" | sha256sum -c - && bash -n ~/bm-lab.sh && bash ~/bm-lab.sh)
+```
+
+Construye ISO autenticada, verifica V5/V10, prueba Restic con datos ficticios, toma capturas de arranque BIOS/UEFI y ensaya una instalación Debian cifrada desatendida con datos sintéticos en un disco virtual nuevo. Las confirmaciones automáticas de borrado existen exclusivamente dentro del initrd de la VM, nunca en la ISO de producción. No graba pendrives, no formatea discos reales, no envía registros ni accede a credenciales de Firefox. Puede necesitar contraseña sudo para instalar dependencias. Requiere 15 GiB libres y KVM. Guarda los resultados en `~/Laboratorio/blackmesa-v10/prueba-*`. La prueba se detiene ante error o límite, sin declarar PASS por una captura. Todavía no se ha ejecutado esta validación en una ThinkPad; primer arranque del sistema virtual, verificación visual de los menús y respaldo externo real quedan pendientes. No reinstalar el disco físico.
+
+---
+
 # BLACK MESA · V10
 
 **ThinkPad con V9 instalado: un único comando.** Copiar el bloque desde GitHub, pegar en la terminal con Ctrl+Shift+V y Enter.
