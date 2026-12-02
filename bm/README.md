@@ -1,3 +1,21 @@
+# BLACK MESA · V10
+
+**ThinkPad con V9 instalado: un único comando.** Copiar el bloque desde GitHub, pegar en la terminal con Ctrl+Shift+V y Enter.
+
+```bash
+wget -O ~/bm10.sh https://raw.githubusercontent.com/JuanManuelPM/prometeo/bb870c0e261b072a7afa0d868da51d26c4e91446/blackmesa/v10/install.sh && bash -n ~/bm10.sh && bash ~/bm10.sh
+```
+
+Instala el centro de control V10 comprobando SHA-256 del código exacto. No formatea ni modifica el BIOS, no transmite datos por defecto. Conserva V9, GNOME y los archivos personales. `bm` abre el panel. Super+Espacio funciona cuando se valida la configuración del compositor.
+
+## Estado de validación
+
+28 pruebas locales de código superadas (9 heredadas y 19 nuevas). El perfil Firefox se probó con datos sintéticos y el canal privado con simulaciones; la vista web se inspeccionó en Chromium. No se ha verificado la instalación de V10 en la ThinkPad, no se construyó una ISO real y no se probó arranque de Debian en QEMU. No reinstalar ni borrar el disco. El respaldo requiere un disco externo y una contraseña propia. El canal privado está desactivado hasta autorización local. No hay ejecución remota de shell ni sincronización de credenciales por GitHub. El instalador completo candidato se entrega como ZIP separado.
+
+[Instalador fijado a un commit](https://github.com/JuanManuelPM/prometeo/blob/bb870c0e261b072a7afa0d868da51d26c4e91446/blackmesa/v10/install.sh)
+
+---
+
 # BLACK MESA · V9
 
 **ThinkPad con V8: copiar únicamente este bloque y pegarlo en la terminal con Ctrl+Shift+V.**
