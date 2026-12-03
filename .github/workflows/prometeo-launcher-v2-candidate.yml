@@ -1,0 +1,26 @@
+name: Prometeo launcher V2 candidate
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'linux/launcher/r2-candidate/**'
+      - '.github/workflows/prometeo-launcher-v2-candidate.yml'
+permissions:
+  contents: read
+jobs:
+  launcher:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: linux
+      - name: Assemble, compare and run tests
+        run: |
+          set -eu
+          python3 linux/launcher/r2-candidate/assemble.py /tmp/prometeo-candidate.py
+          cmp /tmp/prometeo-candidate.py linux/launcher/r2-candidate/prometeo.py
+          sha256sum /tmp/prometeo-candidate.py
+          python3 /tmp/prometeo-candidate.py --healthcheck
+          python3 linux/launcher/r2-candidate/test-candidate.py
