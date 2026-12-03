@@ -1,3 +1,17 @@
+# PROMETEO LOCAL · R5 — diseño antes de fabricación
+
+**No ejecutar las instrucciones históricas de R4/R4a. No crear repositorios, autorizar claves ni iniciar sesión en GitHub CLI.** El nuevo núcleo será local y GitHub se usará sólo para distribuir opcionalmente el paquete público. No hay instalador R5 aprobado aún. Conservar Debian, datos, claves y pendrive existentes.
+
+- [PLAN-400 completo](https://github.com/JuanManuelPM/prometeo/blob/f371b007360f51be2de0de7fdddb989a9d504c0a/linux/plan/LOCAL_400.md)
+- [400 requisitos JSON](https://github.com/JuanManuelPM/prometeo/blob/b738b4884966bafa58d727636f0ff3c2481e1478/linux/plan/LOCAL_400.json)
+- [2000 controles de diseño](https://github.com/JuanManuelPM/prometeo/blob/4eeccc09b13309edcb223ffdde1eb3a90c011840/linux/plan/local-test-design/INDEX.json)
+
+Estado: planificación verificada, fabricación y aceptación R5 pendientes. No ejecutar un nuevo comando hasta publicar candidato probado.
+
+---
+
+## Archivo histórico — NO EJECUTAR
+
 # PROMETEO R4a — Continuar después del panel de los dos QR
 
 **Si ya ejecutaste el piloto R4, no lo repitas.** No registrar aplicaciones, no crear tokens ni copiar QR. Este procedimiento intenta reutilizar la sesión GitHub CLI que ya exista en la ThinkPad; no abre una sesión nueva ni amplía permisos.
