@@ -1,0 +1,26 @@
+name: Prometeo R4 welcome and language regression
+on:
+  push:
+    branches: [main]
+    paths: ['linux/factory/r4/**','.github/workflows/prometeo-r4.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: linux
+      - run: |
+          python3 linux/factory/r4/assemble.py /tmp/prometeo
+          python3 /tmp/prometeo --healthcheck
+          python3 linux/factory/r4/test_candidate.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: r4-candidate
+          path: /tmp/prometeo
+          retention-days: 14
