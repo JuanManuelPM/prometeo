@@ -29,6 +29,8 @@ def norm(s):
 def classify(s):
     # Kernel logs are not dialog text; a question mark is not evidence of a prompt.
     n=norm(s)
+    if 'starting speech synthesis' in n or 'no sound card detected' in n:
+        return 'WRONG_BOOT_ENTRY','WRONG_ENTRY'
     if len(re.findall(r'(?m)^\s*.?\s*\d+\.\d{4,}',s))>=3 or ('run /init as init process' in n):
         return 'BOOT','WORKING'
     if re.search(r'error de instalacion|installation step failed|no se pudo instalar|failed to install|bad archive mirror',n):
@@ -60,6 +62,10 @@ def classify(s):
     for phase,status,pattern in checks:
         if re.search(pattern,n): return phase,status
     return 'UNCLASSIFIED','UNKNOWN'
+def bios_menu(text):
+    n=norm(text)
+    return 'prometeo' in n and 'debian' in n and ('graphical install' in n or 'installer menu' in n)
+
 def read_ocr(image, scratch, lang='spa+eng', scale=1, timeout=12, psm=6, runner=subprocess.run):
     """An OCR error is data, never a VM-control exception."""
     start=time.monotonic()
@@ -128,6 +134,8 @@ def replay_preflight():
         req(recovered is not None and error is None,'OCR did not recover on next observation')
         req(classify('Installation step failed?')==('ERROR','DEBIAN_ERROR'),'error precedence')
         req(classify('unknown screen')==('UNCLASSIFIED','UNKNOWN'),'unknown screen')
+        req(classify('Starting speech synthesis, please wait')==('WRONG_BOOT_ENTRY','WRONG_ENTRY'),'wrong entry')
+        req(bios_menu('Debian GNU/Linux installer menu (BIOS mode) Graphical install PROMETEO - Debian cifrado 28 seconds'),'menu with countdown')
     (OUT/'ocr-preflight.json').write_text(json.dumps(report,indent=2)+'\n')
     print('OCR_PREFLIGHT '+json.dumps(report),flush=True)
 
@@ -170,6 +178,7 @@ class VM:
         return im,hashlib.sha256(im.tobytes()).hexdigest()
     def screen(self,name='latest'):
         im,fp=self.capture(name)
+        self.last_image=im
         text,error,elapsed=read_ocr(im,self.temp/'ocr.png')
         with (OUT/'observations.jsonl').open('a') as f:
             f.write(json.dumps({'time':time.time(),'image':name+'.png','fingerprint':fp,
@@ -197,7 +206,7 @@ def record(receipt,**kw):
     print(json.dumps(kw,ensure_ascii=False),flush=True)
 def install(vm,receipt,pw):
     last=None; stable=time.monotonic(); last_capture=0; start=stable
-    booted=False; chosen=False; key_count=0; target_confirmed=False; locale_pass=False; actions=set(); unreadable_since=None; previous_fp=None
+    booted=False; chosen=False; key_count=0; target_confirmed=False; locale_pass=False; actions=set(); unreadable_since=None; previous_fp=None; unknown_count=0
     while time.monotonic()-start<1500:
         if vm.proc.poll() is not None: raise RuntimeError('installer exited without confirmed finish')
         text,fp=vm.screen()
@@ -206,9 +215,17 @@ def install(vm,receipt,pw):
             record(receipt,activity='READER_FAILURE',reader_failures=getattr(vm,'ocr_failures',0))
             req(time.monotonic()-unreadable_since<120,'READER_UNAVAILABLE: 120s without readable observation')
             previous_fp=None; time.sleep(2); continue
+        if unreadable_since is not None: last=None
         unreadable_since=None
+        if not booted and not bios_menu(text):
+            # VGA boot menu can be tiny. Re-read the same image at 2x before it expires.
+            fallback,err,_=read_ocr(vm.last_image,vm.temp/'menu-ocr.png',scale=2)
+            if fallback and bios_menu(fallback): text=fallback
         phase,state=classify(text); n=norm(text)
         same_frame=fp==previous_fp; previous_fp=fp
+        if state=='UNKNOWN' and not same_frame and unknown_count<20:
+            unknown_count+=1
+            vm.last_image.save(OUT/('unknown-%02d.png'%unknown_count))
         # Record transitions, not serial heartbeat. Ignore changing progress numerals for waiting detection.
         signature=(phase,state,re.sub(r'\d+','0',n)[:1200])
         now=time.monotonic()
@@ -220,11 +237,23 @@ def install(vm,receipt,pw):
                 last_capture=now
         if state=='DEBIAN_ERROR':
             vm.capture('debian-error'); raise RuntimeError('DEBIAN_ERROR: '+phase)
-        if not booted and same_frame and 'prometeo' in n and ('install' in n or 'instal' in n):
-            # Historical screenshots showed PROMETEO is the second BIOS item.
-            vm.key('down'); time.sleep(.6)
+        if state=='WRONG_ENTRY':
+            vm.capture('wrong-entry'); raise RuntimeError('WRONG_BOOT_ENTRY: speech synthesis; no confirmation sent')
+        if not booted and bios_menu(text):
+            # Syslinux countdown changes every frame. Navigation is harmless here;
+            # only Enter needs exact selected-row proof. Stop the countdown immediately.
+            vm.last_image.save(OUT/'boot-menu-before-nav.png')
+            vm.key('home'); time.sleep(.35)
+            im,_=vm.capture('boot-menu-home')
+            row=selected_text(im,vm.temp/'selection.png',bios=True)
+            req(row is not None and ('graphical install' in row or ('prometeo' in row and 'cifrad' in row)),
+                'unrecognized initial BIOS selection after Home: '+str(row))
+            if 'graphical install' in row:
+                vm.key('down'); time.sleep(.35)
             vm.confirm_selected(r'prometeo.*debian.*cifrad', 'selected', bios=True)
-            booted=True; previous_fp=None; time.sleep(5); continue
+            booted=True; previous_fp=None
+            record(receipt,boot_menu='PROMETEO_SELECTED',last_phase='BOOT',activity='WORKING',last_question=None)
+            time.sleep(5); continue
         if phase in ('LANGUAGE','KEYBOARD','COUNTRY') and booted:
             vm.capture('unexpected-localization'); raise RuntimeError('unexpected locale/keyboard prompt: '+phase)
         if phase in ('USER_PASSWORD','ENCRYPT_KEY','PASSWORD_CONFIRM','DISK_SELECT') and booted and not locale_pass:
@@ -268,7 +297,7 @@ def install(vm,receipt,pw):
             vm.capture('blocked-question'); raise RuntimeError('WAITING_USER: '+phase)
         if now-stable>300:
             vm.capture('stalled'); raise RuntimeError('STALLED_SCREEN: '+phase)
-        time.sleep(2)
+        time.sleep(2 if booted else .3)
     raise RuntimeError('installation total budget exceeded')
 def boot(vm,receipt,pw,second=False):
     start=time.monotonic(); unlocked=False; logged=False; terminal=False; last=None; stable=start; unreadable_since=None
