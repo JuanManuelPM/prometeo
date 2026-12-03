@@ -1,3 +1,17 @@
+# PROMETEO INDEPENDENT R4 · Piloto
+
+**Este es el único comando nuevo.** Ejecutar en ThinkPad como usuario normal. No reinstala Debian, no toca discos físicos ni inicia servicios. No registrar GitHub App, no crear tokens personales. Sólo prepara la vinculación y prueba local. Si faltan librerías, pedirá autorización.
+
+```bash
+wget --https-only -O ~/prometeo-r4.sh https://raw.githubusercontent.com/JuanManuelPM/prometeo/35b27ba583151c4423256397c88713a869d39185/linux/independent/r4/pilot.sh && printf '%s  %s\n' 1ec9f64aae43e79705fdac75d126673540115ca3d17dffeab575f28e8c5db5f5 "$HOME/prometeo-r4.sh" | sha256sum -c - && bash -n ~/prometeo-r4.sh && bash ~/prometeo-r4.sh
+```
+
+[Alcance, pruebas y autorización desde el teléfono](https://github.com/JuanManuelPM/prometeo/blob/8e94e28d07c8ac03419c1f3453b5fcc549cab4ab/linux/independent/r4/README.md). La conexión real aún requiere autorización de dos claves públicas en repositorios privados dedicados. No ejecutar instrucciones históricas.
+
+---
+
+## Archivo histórico (no ejecutar)
+
 # PROMETEO · R3 — Activación pendiente
 
 **No ejecutar Link R2 ni generar tokens manuales.** El candidato R3 usa Device Flow y un repositorio privado exclusivo. No ejecutar el instalador hasta preparar y verificar la app y el canal.
