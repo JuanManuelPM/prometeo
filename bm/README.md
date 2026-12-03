@@ -1,3 +1,19 @@
+# PROMETEO R1 · Actualización acumulativa
+
+**ThinkPad con Black Mesa V10: copiar este único bloque y pegarlo en la terminal con Ctrl+Shift+V.** Si la validación del instalador sigue en curso, no iniciar aún: este instalador se detiene antes de modificar nada.
+
+```bash
+wget --https-only -O ~/prometeo-r1.sh https://raw.githubusercontent.com/JuanManuelPM/prometeo/3cd2b583f643c5a5fc245d22f66fd5754056d466/linux/r1/install.sh && printf '%s  %s\n' e446119b4ebcddbbc620060fb23b8884a9af1dd4781b4d155297271a9b23803c "$HOME/prometeo-r1.sh" | sha256sum -c - && bash -n ~/prometeo-r1.sh && bash ~/prometeo-r1.sh
+```
+
+Unifica el panel Prometeo, QA, OCR, informe de validación, acceso al respaldo y laboratorio. Mantiene `bm` y Super+Espacio. No formatea discos, no cambia firmware ni envía información automáticamente. El QA y el retorno privado requieren autorización local separada desde el panel. Conserva las configuraciones anteriores del lanzador y Waybar cuando las modifica. No reinstalar Debian: la ISO y el primer arranque aún requieren validación.
+
+[Estado de los 15 módulos y límites](https://github.com/JuanManuelPM/prometeo/tree/main/linux/r1)
+
+---
+
+## Versiones anteriores (archivo; no ejecutar si ya tenés V10)
+
 # BLACK MESA · VALIDACIÓN V10
 
 **Si V10 ya está instalado:** conectar el Verbatim de instalación anterior (NO el respaldo) y el cargador. Copiar únicamente este bloque. Pegar en terminal con Ctrl+Shift+V y Enter. No hay que configurar el instalador virtual manualmente.
