@@ -1,28 +1,26 @@
 # PROMETEO · entrada permanente
 
-**Lanzador v1 publicado y probado en laboratorio.** Factory (instalador USB y Debian) todavía NO certificado. No instalar ni borrar discos.
+**Factory R3: fabricación parcial; NO CERTIFICADO para instalar Debian ni borrar discos.** El lanzador V2 es un candidato local comprobado; no se requiere ninguna intervención tuya ahora.
 
-## Instalación del lanzador (una sola vez)
+## Candidato de lanzador, no instalador de sistema
 
-Cuando se autorice la prueba en la laptop, copiar el bloque completo con el botón de GitHub y pegarlo en la terminal, sin sudo.
+Una única descarga inicial, sin sudo. Este bloque queda preparado para cuando se autorice la prueba local. **No ejecutarlo todavía como paso obligatorio. No conectar ningún USB ni respaldo.**
 
 ```bash
-d=$(mktemp -d) && wget --https-only -O "$d/prometeo.py" https://raw.githubusercontent.com/JuanManuelPM/prometeo/48c7ea591b96f424799b8816d6cfc61fcfc5bdfa/linux/launcher/prometeo.py && printf '%s  %s\n' 585a0487edbdafabd2d62f914b6951fa9e7f4e68a5a5933b9976ef7d5d8f9b16 "$d/prometeo.py" | sha256sum -c - && python3 "$d/prometeo.py" --install && export PATH="$HOME/.local/bin:$PATH" && hash -r && "$HOME/.local/bin/prometeo"
+d=$(mktemp -d) && wget --https-only -O "$d/prometeo.py" https://raw.githubusercontent.com/JuanManuelPM/prometeo/8cf6640fcc68c5b4ed5200d1da67840f77d33847/linux/launcher/r2-candidate/prometeo.py && printf '%s  %s\n' 1547a820a025ad51d2ff5bce1bea150996e45d7060a3d4f70c13476f658efb58 "$d/prometeo.py" | sha256sum -c - && python3 "$d/prometeo.py" --install && export PATH="$HOME/.local/bin:$PATH" && hash -r && "$HOME/.local/bin/prometeo"
 ```
 
-Después, escribir simplemente `prometeo`. Abre el menú local con animación ASCII y flechas/Enter. También existen `prometeo actualizar` y `prometeo diagnostico`. No se requiere red para abrirlo. No toca particiones, instala sólo el lanzador de usuario. Si hay una versión de usuario anterior, pide permiso y conserva una copia; el ejecutable del sistema no se modifica. La ruta se añade al PATH de la terminal actual; Debian normalmente añade ~/.local/bin al iniciar sesión. No modifica archivos de configuración del shell.
+Después se usa `prometeo`. Menú local con animación ASCII, actualización/pendientes, diagnóstico, escritorios/inventario, preparación de ISO candidata y respaldo/recuperación. No exige red para abrirse. Conserva versión previa y rescate independiente `prometeo-rescate`. La creación de ISO puede requerir dependencias administrativas con autorización explícita; la escritura USB está bloqueada. No usar copias privadas reales hasta validar el sistema integral.
 
-**Actualizar:** consulta el catálogo público de novedades y pendientes. No ejecuta comandos publicados como texto. La sustitución de código exige una release firmada con clave independiente, hash, versión superior y consentimiento. La firma real de producción aún no está disponible; la actualización de código queda bloqueada. El hash fijo del comando inicial verifica integridad, no equivale a una firma independiente.
+El hash del bootstrap está fijado al commit probado; esto verifica integridad y no sustituye una firma de producción independiente. Actualizar consulta datos públicos, no ejecuta texto de GitHub como comandos; el código remoto exige firma, versión superior, consentimiento y verificación local. Clave definitiva de producción no provisionada.
 
-- [Lanzador y pruebas](../linux/launcher/)
+- [Estado R3 y resultados comprobados](../linux/factory/r3/STATUS-20261203.md)
+- [Estado por puerta, legible por máquinas](../linux/factory/r3/STATUS-20261203.json)
+- [Candidato V2 y fuentes reproducibles](../linux/launcher/r2-candidate/)
 - [Pendientes públicos](../linux/launcher/status.json)
-- [Estado acumulativo de Factory](../linux/factory/acceptance-20261203/)
-- [Investigación V10](../linux/factory/acceptance-20261203/V10-INVESTIGATION.md)
-- [Factory R1 histórico](../linux/factory/r1/)
-- [Entrada anterior conservada](https://github.com/JuanManuelPM/prometeo/tree/b8ee48ce784fdf5ceac1c14587952cdf61fb9200/bm)
+- [Plan V2: 200 metas y 1000 controles](../linux/factory/plan-v2/)
+- [Cruce histórico de 80 criterios](../linux/factory/plan-v2/CROSSWALK.json)
+- [Instalación completa en laboratorio](https://github.com/JuanManuelPM/prometeo/actions/runs/47143542932) (estado de GitHub Actions; no certificación implícita)
+- [Lanzador V1 histórico](https://github.com/JuanManuelPM/prometeo/tree/c6db0d6cfaf60be5cbc9e9411d1e890c537ea0e0/bm)
 
-No conectar el USB ni el respaldo para probar el lanzador. No hace falta repetir la descarga inicial para consultar novedades.
-
-## Plan de fabricación vigente
-
-- [Plan maestro V2: 200 metas, 1.000 controles nuevos y 15 puertas integrales](../linux/factory/plan-v2/README.md). Diseño pendiente de ejecución; no es autorización para instalar o borrar discos.
+**No reinstalar la ThinkPad. No borrar el respaldo.** El instalador definitivo todavía no está autorizado.
