@@ -1,3 +1,13 @@
+# PROMETEO · R3 — Activación pendiente
+
+**No ejecutar Link R2 ni generar tokens manuales.** El candidato R3 usa Device Flow y un repositorio privado exclusivo. No ejecutar el instalador hasta preparar y verificar la app y el canal.
+
+[Configuración inicial desde el teléfono y estado de R3](https://github.com/JuanManuelPM/prometeo/blob/b403f7de165b0c69dbd0fb3cadf7b9fa39377971/linux/plan250/r3/README.md).
+
+---
+
+## Archivo histórico — instrucciones anteriores, no ejecutar
+
 # PROMETEO LINK R2 · Activación única
 
 **Copiar únicamente este primer comando y pegarlo en la terminal.** No es necesario instalar R1 ni repetir la VM antes de activar Link.
