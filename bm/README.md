@@ -22,3 +22,7 @@ Después, escribir simplemente `prometeo`. Abre el menú local con animación AS
 - [Entrada anterior conservada](https://github.com/JuanManuelPM/prometeo/tree/b8ee48ce784fdf5ceac1c14587952cdf61fb9200/bm)
 
 No conectar el USB ni el respaldo para probar el lanzador. No hace falta repetir la descarga inicial para consultar novedades.
+
+## Plan de fabricación vigente
+
+- [Plan maestro V2: 200 metas, 1.000 controles nuevos y 15 puertas integrales](../linux/factory/plan-v2/README.md). Diseño pendiente de ejecución; no es autorización para instalar o borrar discos.
