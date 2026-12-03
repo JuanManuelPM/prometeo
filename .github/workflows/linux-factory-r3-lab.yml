@@ -1,0 +1,68 @@
+name: Linux Factory R3 laboratory
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'linux/factory/r3/**'
+      - '.github/workflows/linux-factory-r3-lab.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: linux-factory-r3-lab
+  cancel-in-progress: true
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: linux
+      - name: Run historical and R3 fixture tests
+        run: |
+          set -eu
+          python3 linux/launcher/prometeo.py --self-test
+          python3 linux/launcher/test-launcher.py
+          python3 linux/factory/r1/Prometeo.py --self-test
+          python3 linux/factory/r2/Prometeo.py --self-test
+          python3 linux/factory/acceptance-20261203/profiles/prometeo-profiles.py test
+          python3 linux/factory/r3/ops.py test
+          python3 linux/factory/r3/lab.py structure
+  private-storage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: linux/factory/r3
+      - name: Install official laboratory tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends restic cryptsetup-bin keepassxc gocryptfs
+      - name: Run actual synthetic backup and encrypted file laboratory
+        run: python3 linux/factory/r3/lab.py storage
+  iso-boot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: linux/factory
+      - name: Install official ISO and VM tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xorriso qemu-system-x86 ovmf cpio gnupg curl
+      - name: Verify Debian signatures and build actual ISO
+        run: python3 linux/factory/r3/lab.py iso
+      - name: Preserve small laboratory evidence (not ISO or disk)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: linux-factory-r3-boot-evidence
+          path: linux/factory/r3/boot-evidence/
+          retention-days: 14
+          if-no-files-found: warn
