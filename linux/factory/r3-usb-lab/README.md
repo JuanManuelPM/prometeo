@@ -1,0 +1,2 @@
+# USB safety laboratory
+The QEMU guest boots a minimal official Debian root filesystem via direct kernel boot (not ISO acceptance). All backing disks are new regular temporary files, network disabled. Test duplicate candidates, unknown USB model, wrong serial/sequence/hash, actual writer and independent host canaries. Never run on physical devices. This tests the recovered R2 writer; the R3 user launcher still blocks USB writes. No PASS is asserted until job and markers are checked.
