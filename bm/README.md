@@ -1,3 +1,17 @@
+# PROMETEO LOCAL R5
+
+**Único procedimiento vigente.** No ejecutar los pasos históricos de GitHub CLI ni autorizar claves. Este piloto funciona en local.
+
+```bash
+d=$(mktemp -d) && wget --https-only -O "$d/Prometeo.b64" https://raw.githubusercontent.com/JuanManuelPM/prometeo/e8a0e2665df5e453c328d860fd31253eba8f5a29/linux/local/r5/Prometeo.pyz.b64 && base64 -d "$d/Prometeo.b64" > "$d/Prometeo.pyz" && printf '%s  %s\n' d9eeeff375ee85665132d9996c9c29d61e969b58a8172d43383bb6fef7088c36 "$d/Prometeo.pyz" | sha256sum -c - && python3 "$d/Prometeo.pyz" --install --retire-old
+```
+
+Al abrirse el panel, pulsá **Aprobar lote** si aceptás el diagnóstico técnico acotado. No requiere sudo, cuentas ni tokens. No modifica el pendrive ni reinstala Debian. [Alcance y evidencia de R5](https://github.com/JuanManuelPM/prometeo/blob/5cf870539936607c363a66b825a24b19e7edf260/linux/local/r5/README.md).
+
+---
+
+## Histórico — no ejecutar
+
 # PROMETEO LOCAL · R5 — diseño antes de fabricación
 
 **No ejecutar las instrucciones históricas de R4/R4a. No crear repositorios, autorizar claves ni iniciar sesión en GitHub CLI.** El nuevo núcleo será local y GitHub se usará sólo para distribuir opcionalmente el paquete público. No hay instalador R5 aprobado aún. Conservar Debian, datos, claves y pendrive existentes.
