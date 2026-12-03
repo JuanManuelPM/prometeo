@@ -1,11 +1,21 @@
-# PROMETEO · FACTORY R2
+# PROMETEO | entrada permanente
 
-Una sola aplicación: preparar USB antes de instalar; seleccionar escritorios después de instalar. Sin cuentas ni tokens. **Candidato de laboratorio, no instalador definitivo.** No reinstalar discos físicos hasta validar arranque e instalación integral en VM y respaldo.
+**Estado 2026-12-03: candidato de fabricación, NO certificado para instalar o borrar discos.**
 
-```bash
-d=$(mktemp -d) && wget --https-only -O "$d/Prometeo.py" https://raw.githubusercontent.com/JuanManuelPM/prometeo/a4553285a2ec1b79d49fe5cfabdaf0b9cada01c3/linux/factory/r2/Prometeo.py && printf '%s  %s\n' 997da983850673bdce42578dff0b31760adde8ec67fb219dcb525e7536b056cb "$d/Prometeo.py" | sha256sum -c - && python3 "$d/Prometeo.py"
+La versión histórica de Black Mesa y Factory R1/R2 se conserva en Git. El producto no necesita Firefox, cuentas, tokens ni un servidor propio. El único comando autorizado en esta página actualmente es un diagnóstico de solo lectura, no el instalador definitivo. Ejecutar en la ThinkPad sin sudo y sin conectar el respaldo.
+
+```sh
+d=$(mktemp -d) && wget --https-only -O "$d/prometeo-qa.py" https://raw.githubusercontent.com/JuanManuelPM/prometeo/9763becaa9734b4d1803271655ba5f07f3f9f022/linux/factory/acceptance-20261203/prometeo-qa.py && printf '%s  %s\n' 4fa6e1745fb421a5cf3ebf7aebc15df7e3fdd498eee549481728ae1901c1ac99 "$d/prometeo-qa.py" | sha256sum -c - && python3 "$d/prometeo-qa.py"
 ```
 
-[Carpeta y alcance de Factory R2](https://github.com/JuanManuelPM/prometeo/tree/b87aa84c6fd65d67a3dfce94565684dfe01ac008/linux/factory/r2)
+El comando fija un commit y comprueba SHA-256 antes de ejecutar. No es todavía una cadena de autenticidad con firma independiente. No modifica discos ni envía registros. Su salida local permite identificar herramientas disponibles y buscar indicios de la fase del timeout V10; no demuestra que una instalación haya terminado.
 
-La versión y el SHA-256 están fijados. GitHub sólo distribuye código. El programa no se autoactualiza todavía. El USB de respaldo debe permanecer desconectado al fabricar el instalador. No ejecutar comandos históricos R4/R5/R1.
+- [Estado acumulativo y puertas de aceptación](../linux/factory/acceptance-20261203/README.md)
+- [400 pruebas y 2.000 controles](../linux/factory/acceptance-20261203/matrix/INDEX.json)
+- [100 escenarios adversariales](../linux/factory/acceptance-20261203/matrix/ADVERSARIAL.json)
+- [Perfiles de escritorio](../linux/factory/acceptance-20261203/profiles/)
+- [Investigación V10](../linux/factory/acceptance-20261203/V10-INVESTIGATION.md)
+- [Factory R1 histórico](../linux/factory/r1/)
+- [Entrada histórica anterior](https://github.com/JuanManuelPM/prometeo/tree/bc89de91fbc267bbd172e1a5a895f2098a301e98/bm)
+
+No preparar ni instalar el USB hasta superar las puertas críticas. El instalador y los respaldos privados deben permanecer separados.
