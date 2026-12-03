@@ -1,0 +1,53 @@
+name: Prometeo signed and desktop laboratories
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'linux/factory/r3-sessions/**'
+      - '.github/workflows/prometeo-r3-sessions.yml'
+permissions:
+  contents: read
+jobs:
+  signed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: linux
+      - run: python3 linux/factory/r3-sessions/signed_lab.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-launcher-source
+          path: linux/launcher/r2-candidate/prometeo.py
+          retention-days: 14
+  desktop:
+    runs-on: ubuntu-24.04
+    container: debian:13
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [BASE, HACKER, MINIMAL, FRIENDLY, WORKSTATION, LABORATORY]
+    steps:
+      - name: Basic Debian tools
+        run: apt-get update -qq && apt-get install -y --no-install-recommends git ca-certificates python3
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: linux
+      - name: Official profile packages
+        run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends xvfb xauth xterm x11-apps x11-utils imagemagick dbus-x11 $(python3 linux/factory/r3-sessions/desktop_lab.py packages ${{ matrix.profile }})
+          if test "${{ matrix.profile }}" = MINIMAL; then apt-get install -y --no-install-recommends grim; fi
+      - name: Real session and capture
+        run: python3 linux/factory/r3-sessions/desktop_lab.py session ${{ matrix.profile }}
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: desktop-${{ matrix.profile }}
+          path: linux/factory/r3-sessions/session-evidence/
+          retention-days: 14
+          if-no-files-found: warn
