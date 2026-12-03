@@ -1,15 +1,11 @@
-# PROMETEO · FACTORY
+# PROMETEO · FACTORY R2
 
-**La única entrada vigente.** No ejecutar los instaladores históricos R4/R4a/R5.
-
-En la ThinkPad con Debian 13, abrir la terminal y copiar:
+Una sola aplicación: preparar USB antes de instalar; seleccionar escritorios después de instalar. Sin cuentas ni tokens. **Candidato de laboratorio, no instalador definitivo.** No reinstalar discos físicos hasta validar arranque e instalación integral en VM y respaldo.
 
 ```bash
-d=$(mktemp -d) && wget --https-only -O "$d/Prometeo.py" https://raw.githubusercontent.com/JuanManuelPM/prometeo/b890058a710f5a9bf16fc1fd10939d66a9c74c89/linux/factory/r1/Prometeo.py && printf '%s  %s\n' 535de9641ea2f21046bbce2708233d1dd96b29a00a799b822759e2338f5a36b0 "$d/Prometeo.py" | sha256sum -c - && python3 "$d/Prometeo.py"
+d=$(mktemp -d) && wget --https-only -O "$d/Prometeo.py" https://raw.githubusercontent.com/JuanManuelPM/prometeo/a4553285a2ec1b79d49fe5cfabdaf0b9cada01c3/linux/factory/r2/Prometeo.py && printf '%s  %s\n' 997da983850673bdce42578dff0b31760adde8ec67fb219dcb525e7536b056cb "$d/Prometeo.py" | sha256sum -c - && python3 "$d/Prometeo.py"
 ```
 
-Se abre el menú de Prometeo; no modifica discos al abrirse. **Candidato de fabricación:** elegir 2 para generar primero la ISO sin escribir discos. No reinstalar el sistema físico hasta validar arranque e instalación en VM y recuperación de datos. El programa puede preparar el USB Verbatim con consentimiento explícito; mantener el respaldo PS3 desconectado. No pide cuentas, QR ni tokens.
+[Carpeta y alcance de Factory R2](https://github.com/JuanManuelPM/prometeo/tree/b87aa84c6fd65d67a3dfce94565684dfe01ac008/linux/factory/r2)
 
-[Carpeta de Factory R1 y documentación](https://github.com/JuanManuelPM/prometeo/tree/5dbf2837404c81ab33dde9127ddab75ea7971b02/linux/factory/r1) · [Pruebas y límites](https://github.com/JuanManuelPM/prometeo/blob/a111bce2ed044df38faeff7257007d11f0e5afee/linux/factory/r1/TESTS.md)
-
-El historial de etapas anteriores se conserva en Git. GitHub sólo distribuye el archivo público, no interviene en el funcionamiento de Prometeo.
+La versión y el SHA-256 están fijados. GitHub sólo distribuye código. El programa no se autoactualiza todavía. El USB de respaldo debe permanecer desconectado al fabricar el instalador. No ejecutar comandos históricos R4/R5/R1.
