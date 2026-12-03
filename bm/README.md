@@ -1,3 +1,19 @@
+# PROMETEO LINK R2 · Activación única
+
+**Copiar únicamente este primer comando y pegarlo en la terminal.** No es necesario instalar R1 ni repetir la VM antes de activar Link.
+
+```bash
+wget -O ~/prometeo-link.sh https://raw.githubusercontent.com/JuanManuelPM/prometeo/37d0527d87411d287a1c60852e2532d3f05b5f47/linux/link-r2/install.sh && bash -n ~/prometeo-link.sh && bash ~/prometeo-link.sh
+```
+
+Aceptá la autorización local. Si ya autorizaste el estado privado V10, reutiliza su token; si no, Firefox abre GitHub para crear un token fine-grained: seleccionar únicamente el repositorio privado `pruebas`, permiso **Issues: Read and write**. Pegarlo exclusivamente en el diálogo local; nunca en ChatGPT. El token puede revocarse en GitHub. El puente comprueba el repositorio privado, acepta sólo órdenes del propietario dirigidas a la ThinkPad, procesa una por consulta, cada 60 segundos durante la sesión, y devuelve un resultado estructurado privado. Primera orden `lab-diagnose-001` ya publicada. Diagnóstico limitado a categorías técnicas de la VM sintética, sin subir logs completos. Shell aislado sin red, home ni sudo; no ejecuta órdenes arbitrarias sobre el sistema principal. `~/.local/bin/prometeo-link pause` desactiva la autorización y el temporizador. Pruebas locales: 11/11; transporte real y sandbox de esta versión aún por verificar. No modifica discos ni firmware. No iniciar otra prueba de instalación todavía.
+
+[Canal privado](https://github.com/JuanManuelPM/pruebas/issues/33)
+
+---
+
+## Archivo de versiones anteriores
+
 # PROMETEO R1 · Actualización acumulativa
 
 **ThinkPad con Black Mesa V10: copiar este único bloque y pegarlo en la terminal con Ctrl+Shift+V.** Si la validación del instalador sigue en curso, no iniciar aún: este instalador se detiene antes de modificar nada.
