@@ -1,0 +1,33 @@
+name: Prometeo Workstation X11 dependency retest
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/prometeo-r3-workstation-retest.yml'
+permissions:
+  contents: read
+jobs:
+  workstation:
+    runs-on: ubuntu-24.04
+    container: debian:13
+    timeout-minutes: 25
+    steps:
+      - run: apt-get update -qq && apt-get install -y --no-install-recommends git ca-certificates python3
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: linux
+      - name: Install profile and explicit X11 fallback dependencies
+        run: |
+          apt-get install -y --no-install-recommends xvfb xauth xterm x11-apps x11-utils imagemagick dbus-x11 kwin-x11 pipewire plasma-pa $(python3 linux/factory/r3-sessions/desktop_lab.py packages WORKSTATION)
+          test -x /usr/bin/kwin_x11
+          install -d -m 1777 /tmp/.ICE-unix
+      - name: Real session and capture
+        run: python3 linux/factory/r3-sessions/desktop_lab.py session WORKSTATION
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: workstation-x11-retest
+          path: linux/factory/r3-sessions/session-evidence/
+          retention-days: 14
+          if-no-files-found: warn
