@@ -1,0 +1,37 @@
+name: Prometeo R3 full install experiment
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'linux/factory/r3-install/**'
+      - '.github/workflows/prometeo-r3-full-install.yml'
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [bios, uefi, secureboot]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: linux
+      - name: Official VM tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf xorriso cpio gnupg curl
+          if test -e /dev/kvm; then sudo chmod 660 /dev/kvm; sudo chgrp "$(id -gn)" /dev/kvm; fi
+      - name: Fresh disposable encrypted guest
+        run: python3 linux/factory/r3-install/install_lab.py ${{ matrix.mode }}
+      - name: Preserve redacted serial and screenshots only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: r3-install-${{ matrix.mode }}
+          path: linux/factory/r3-install/install-evidence/
+          retention-days: 14
+          if-no-files-found: warn
