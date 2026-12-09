@@ -42,6 +42,7 @@ def classify(s):
       ('PASSWORD_CONFIRM','WAITING',r'(vuelva a introducir|repita|introduzca de nuevo|re-enter|verify).{0,90}(contrasena|frase|password|passphrase)'),
       ('ENCRYPT_KEY','WAITING',r'frase de (contrasena|paso)|contrasena de cifrado|encryption passphrase|passphrase for'),
       ('USER_PASSWORD','WAITING',r'contrasena (para|del|de) (el |la )?(nuevo )?usuario|password for the new user|choose a password'),
+      ('PARTITION_METHOD','WAITING',r'metodo de particionado|partitioning method'),
       ('DISK_SELECT','WAITING',r'seleccione.*disco.*particion|select disk to partition|disco a particionar'),
       ('ERASE','WAITING',r'(borrar|erase).{0,80}(datos|data).{0,80}(disco|disk)|erase data on'),
       ('LVM_CONFIRM','WAITING',r'(escribir|write).{0,80}(cambios|changes).{0,100}(lvm|volumen|volume)'),
@@ -82,10 +83,36 @@ def read_ocr(image, scratch, lang='spa+eng', scale=1, timeout=12, psm=6, runner=
     except (subprocess.TimeoutExpired,OSError) as e:
         return None,type(e).__name__,time.monotonic()-start
 
+def newt_selected(im, scratch):
+    """Newt text console: the selected row has dense #aa0000 fill.
+    Blue background and sparse red dialog title are not selections."""
+    im=im.convert('RGB'); w,h=im.size; p=im.load(); bands=[]
+    for y in range(h):
+        xs=[x for x in range(w) if p[x,y]==(170,0,0)]
+        if len(xs)<16: continue
+        row=(y,min(xs),max(xs)+1,len(xs))
+        if bands and y==bands[-1][-1][0]+1: bands[-1].append(row)
+        else: bands.append([row])
+    boxes=[]
+    for band in bands:
+        y=band[0][0]; z=band[-1][0]+1; a=min(r[1] for r in band); b=max(r[2] for r in band)
+        if 7<=z-y<=32 and 24<=b-a<w*.94 and sum(r[3] for r in band)/((b-a)*(z-y))>=.55:
+            boxes.append((a,y,b,z))
+    if len(boxes)!=1: return None
+    gray=ImageOps.autocontrast(ImageOps.grayscale(im.crop(boxes[0])))
+    gray=ImageOps.expand(ImageOps.invert(gray),border=8,fill=255)
+    text,error,_=read_ocr(gray,scratch,scale=3,psm=7)
+    return norm(text) if text and not error else None
+
+ENCRYPTED_METHOD=r'^(guiado|guided).*(lvm cifrado|encrypted lvm)$'
+PLAIN_METHOD=r'^(guiado|guided).*(todo el disco|entire disk|disco completo)$'
+LVM_METHOD=r'^(guiado|guided).*(configurar lvm|set up lvm)$'
+
 def selected_text(im, scratch, bios=False):
+    if not bios: return newt_selected(im,scratch)
     """Conservative color-run detector; refuse ambiguous or unknown highlights.
     BIOS palette is calibrated against the retained 640x480 selected.png.
-    Newt palette is provisional: a single connected red/blue row must be legible.
+    BIOS only; Newt is handled by the calibrated red-fill detector.
     """
     im=im.convert('RGB'); w,h=im.size; pix=im.load()
     bands=[]; previous=None
@@ -136,6 +163,28 @@ def replay_preflight():
         req(classify('unknown screen')==('UNCLASSIFIED','UNKNOWN'),'unknown screen')
         req(classify('Starting speech synthesis, please wait')==('WRONG_BOOT_ENTRY','WRONG_ENTRY'),'wrong entry')
         req(bios_menu('Debian GNU/Linux installer menu (BIOS mode) Graphical install PROMETEO - Debian cifrado 28 seconds'),'menu with countdown')
+        fixture=HERE.parent/'results'/'runs'/'47197310492.png'
+        im=Image.open(fixture).convert('RGB')
+        text,err,_=read_ocr(im,scratch)
+        req(not err and classify(text)==('PARTITION_METHOD','WAITING'),'partition method replay')
+        row=newt_selected(im,scratch)
+        req(row and re.fullmatch(PLAIN_METHOD,row) and not re.fullmatch(ENCRYPTED_METHOD,row),'real unencrypted row must not pass')
+        # This is a synthetic highlight derived from the historical image, not a VM result.
+        req(im.size==(1280,800),'partition fixture dimensions')
+        synthetic=im.copy(); pixels=synthetic.load()
+        for y in range(400,416):
+            for x in range(400,848):
+                pixels[x,y]=(170,170,170) if pixels[x,y]==(170,0,0) else (0,0,0)
+        for y in range(432,448):
+            for x in range(400,848):
+                pixels[x,y]=(170,170,170) if pixels[x,y]==(0,0,0) else (170,0,0)
+        positive=newt_selected(synthetic,scratch)
+        req(positive and re.fullmatch(ENCRYPTED_METHOD,positive),'synthetic encrypted row replay')
+        ambiguous=synthetic.copy()
+        ambiguous.paste(im.crop((400,400,848,416)),(400,400))
+        req(newt_selected(ambiguous,scratch) is None,'ambiguous selection must fail closed')
+        req(newt_selected(Image.new('RGB',im.size,(0,0,170)),scratch) is None,'blank screen must fail closed')
+        report.append({'partition_fixture':'47197310492.png','real_selected':row,'synthetic_selected':positive,'ambiguous_rejected':True,'blank_rejected':True})
     (OUT/'ocr-preflight.json').write_text(json.dumps(report,indent=2)+'\n')
     print('OCR_PREFLIGHT '+json.dumps(report),flush=True)
 
@@ -206,7 +255,7 @@ def record(receipt,**kw):
     print(json.dumps(kw,ensure_ascii=False),flush=True)
 def install(vm,receipt,pw):
     last=None; stable=time.monotonic(); last_capture=0; start=stable
-    booted=False; chosen=False; key_count=0; target_confirmed=False; locale_pass=False; actions=set(); unreadable_since=None; previous_fp=None; unknown_count=0
+    booted=False; chosen=False; method_confirmed=False; key_count=0; target_confirmed=False; locale_pass=False; actions=set(); unreadable_since=None; previous_fp=None; unknown_count=0
     while time.monotonic()-start<1500:
         if vm.proc.poll() is not None: raise RuntimeError('installer exited without confirmed finish')
         text,fp=vm.screen()
@@ -264,7 +313,23 @@ def install(vm,receipt,pw):
             acted=True
             if phase in ('USER_PASSWORD','ENCRYPT_KEY','PASSWORD_CONFIRM'):
                 vm.confirm_unchanged(fp); vm.type(pw); vm.key('ret'); key_count+=1
+            elif phase=='PARTITION_METHOD':
+                vm.confirm_unchanged(fp)
+                req(('lvm cifrado' in n or 'encrypted lvm' in n) and ('guiado' in n or 'guided' in n),'encrypted option absent')
+                for attempt in range(3):
+                    im,_=vm.capture('method-nav-'+str(attempt))
+                    row=selected_text(im,vm.temp/'selection.png')
+                    req(row is not None,'unreadable partition method selection')
+                    if re.fullmatch(ENCRYPTED_METHOD,row):
+                        vm.confirm_selected(ENCRYPTED_METHOD,'partition-encrypted-selected')
+                        method_confirmed=True
+                        record(receipt,partition_method='ENCRYPTED_LVM_SELECTED')
+                        break
+                    req(re.fullmatch(PLAIN_METHOD,row) or re.fullmatch(LVM_METHOD,row),'unrecognized partition method: '+row)
+                    vm.key('down'); time.sleep(.35)
+                req(method_confirmed,'encrypted partition method not selected')
             elif phase=='DISK_SELECT':
+                req(method_confirmed,'disk selection before explicit encrypted method evidence')
                 req('vda' in n or 'virtio' in n,'cannot identify fresh virtio target from screen')
                 # Home/first list option is allowed only if it visibly identifies vda and no other disk choice exists.
                 rows=[x for x in text.splitlines() if re.search(r'\b(?:vda|sda|sdb|nvme)\b|virtio',norm(x))]
@@ -285,7 +350,7 @@ def install(vm,receipt,pw):
             elif phase=='GRUB_SELECT':
                 req(chosen and 'vda' in n and 'sda' not in n,'ambiguous GRUB destination'); vm.key('home'); time.sleep(.5); vm.confirm_selected(r'\bvda\b|virtio','grub-disk-selected')
             elif phase=='FINISH':
-                req(locale_pass and chosen and target_confirmed and key_count>=2,'incomplete interaction evidence')
+                req(locale_pass and method_confirmed and chosen and target_confirmed and key_count>=2,'incomplete interaction evidence')
                 vm.capture('installation-complete')
                 record(receipt,installation='INSTALLER_REPORTED_COMPLETE',activity='WAITING_MEDIA_REMOVAL')
                 # Guest shuts down/restarts; next run creates new VM without USB.
