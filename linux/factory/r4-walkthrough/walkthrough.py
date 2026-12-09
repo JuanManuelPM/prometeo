@@ -108,6 +108,14 @@ ENCRYPTED_METHOD=r'^(guiado|guided).*(lvm cifrado|encrypted lvm)$'
 PLAIN_METHOD=r'^(guiado|guided).*(todo el disco|entire disk|disco completo)$'
 LVM_METHOD=r'^(guiado|guided).*(configurar l[vy]m|set up l[vy]m)$'
 
+# Exact lab-only roles from QEMU configuration and the observed Debian dialog.
+LAB_TARGET=r'^(disco virtual|virtual disk)\s+1\s+\(vda\)\s*-\s*34[.,]4\s*gb\s+virtio block device$'
+LAB_MEDIUM=r'^.*\(sda\)\s*-\s*819[.,]3\s*mb[\s_]*.*qemu\s+harddisk$'
+
+def lab_disk_rows(text):
+    rows=[norm(x) for x in text.splitlines() if re.search(r'\b(?:vda|sda|sdb|vdb|nvme\w*|virtio)\b',norm(x))]
+    return len(rows)==2 and sum(bool(re.fullmatch(LAB_TARGET,x)) for x in rows)==1 and sum(bool(re.fullmatch(LAB_MEDIUM,x)) for x in rows)==1
+
 def selected_text(im, scratch, bios=False):
     if not bios: return newt_selected(im,scratch)
     """Conservative color-run detector; refuse ambiguous or unknown highlights.
@@ -190,6 +198,25 @@ def replay_preflight():
         req(not re.fullmatch(ENCRYPTED_METHOD,'guiado - utilizar todo el disco y configurar lym cifrado'),'no OCR alias for destructive selection')
         req(newt_selected(Image.new('RGB',im.size,(0,0,170)),scratch) is None,'blank screen must fail closed')
         report.append({'partition_fixture':'47197310492.png','real_selected':row,'synthetic_selected':positive,'ambiguous_rejected':True,'blank_rejected':True})
+        fixture=HERE.parent/'results'/'runs'/'48216806386.png'
+        diskim=Image.open(fixture).convert('RGB')
+        text,err,_=read_ocr(diskim,scratch)
+        req(not err and classify(text)==('DISK_SELECT','WAITING') and lab_disk_rows(text),'real two-disk dialog replay')
+        selected=newt_selected(diskim,scratch)
+        req(selected and re.fullmatch(LAB_MEDIUM,selected) and not re.fullmatch(LAB_TARGET,selected),'actual selected USB must not pass')
+        synthetic=diskim.copy(); pixels=synthetic.load()
+        req(diskim.size==(1280,800),'disk fixture dimensions')
+        for y in range(400,416):
+            for x in range(416,824):
+                pixels[x,y]=(170,170,170) if pixels[x,y]==(170,0,0) else (0,0,0)
+        for y in range(416,432):
+            for x in range(416,824):
+                pixels[x,y]=(170,170,170) if pixels[x,y]==(0,0,0) else (170,0,0)
+        target=newt_selected(synthetic,scratch)
+        req(target and re.fullmatch(LAB_TARGET,target),'synthetic target highlight replay')
+        req(not lab_disk_rows(text+'\nDisco virtual 2 (vdb) - 34.4 GB Virtio Block Device'),'extra disk rejected')
+        req(not lab_disk_rows(text.replace('34.4','68.7').replace('34,4','68,7')),'wrong target size rejected')
+        report.append({'disk_fixture':'48216806386.png','actual_selected':selected,'synthetic_target':target,'extra_disk_rejected':True,'wrong_size_rejected':True})
     (OUT/'ocr-preflight.json').write_text(json.dumps(report,indent=2)+'\n')
     print('OCR_PREFLIGHT '+json.dumps(report),flush=True)
 
@@ -252,6 +279,18 @@ class VM:
         _,current=self.capture(name+'-before-enter')
         req(current==fp,'selection changed before confirmation: '+name)
         self.key('ret')
+    def verify_lab_disks(self):
+        req(self.usb is not None,'expected install USB')
+        blocks=qmp(self.f,'query-block')
+        attached={b.get('device'):b['inserted'] for b in blocks if b.get('inserted')}
+        req(set(attached)=={'guest','medium'},'unexpected QEMU block devices')
+        for name,path,size,readonly,fmt in (
+            ('guest',self.disk,32*1024**3,False,'qcow2'),
+            ('medium',self.usb,self.usb.stat().st_size,True,'raw')):
+            b=attached[name]; img=b.get('image',{})
+            req(Path(img.get('filename','')).resolve()==path.resolve() and b.get('ro') is readonly
+                and img.get('virtual-size')==size and img.get('format')==fmt,'QEMU identity mismatch: '+name)
+        (OUT/'lab-disk-roles.json').write_text(json.dumps({'guest':{'bytes':32*1024**3,'read_only':False,'format':'qcow2'},'medium':{'bytes':self.usb.stat().st_size,'read_only':True,'format':'raw'}},indent=2)+'\n')
     def confirm_unchanged(self,fp):
         _,current=self.capture('before-input')
         req(current==fp,'dialog changed before typing')
@@ -335,11 +374,18 @@ def install(vm,receipt,pw):
                 req(method_confirmed,'encrypted partition method not selected')
             elif phase=='DISK_SELECT':
                 req(method_confirmed,'disk selection before explicit encrypted method evidence')
-                req('vda' in n or 'virtio' in n,'cannot identify fresh virtio target from screen')
-                # Home/first list option is allowed only if it visibly identifies vda and no other disk choice exists.
-                rows=[x for x in text.splitlines() if re.search(r'\b(?:vda|sda|sdb|nvme)\b|virtio',norm(x))]
-                req(len(rows)==1 and ('vda' in norm(rows[0]) or 'virtio' in norm(rows[0])),'ambiguous disk list')
-                vm.key('home'); time.sleep(.5); vm.confirm_selected(r'\bvda\b|virtio','disk-selected'); chosen=True
+                req(lab_disk_rows(text),'unexpected or ambiguous lab disk list')
+                vm.verify_lab_disks()
+                vm.confirm_unchanged(fp)
+                im,_=vm.capture('disk-initial-selection')
+                row=selected_text(im,vm.temp/'selection.png')
+                if row and re.fullmatch(LAB_MEDIUM,row):
+                    vm.key('down'); time.sleep(.5)
+                else:
+                    req(row and re.fullmatch(LAB_TARGET,row),'unrecognized initial disk row')
+                vm.verify_lab_disks()
+                vm.confirm_selected(LAB_TARGET,'disk-selected'); chosen=True
+                record(receipt,disk_selection='VDA_32G_VIRTIO_ONLY')
             elif phase=='ERASE':
                 req(chosen,'erase before explicit target selection')
                 # Fresh synthetic disk only: choose No rather than unnecessary random overwrite.
