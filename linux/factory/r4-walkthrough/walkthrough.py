@@ -45,7 +45,7 @@ def classify(s):
       ('PARTITION_METHOD','WAITING',r'metodo de particionado|partitioning method'),
       ('DISK_SELECT','WAITING',r'seleccione.*disco.*particion|select disk to partition|disco a particionar'),
       ('ERASE','WAITING',r'(borrar|erase).{0,80}(datos|data).{0,80}(disco|disk)|erase data on'),
-      ('LVM_CONFIRM','WAITING',r'(escribir|write).{0,80}(cambios|changes).{0,100}(lvm|volumen|volume)'),
+      ('LVM_CONFIRM','WAITING',r'(guardar|escribir|write).{0,80}(cambios|changes).{0,100}(configurar lvm|configure lvm|lvm|volumen|volume)'),
       ('PARTITION_CONFIRM','WAITING',r'(escribir|write).{0,80}(cambios|changes).{0,80}(disco|disk)|write the changes to disks'),
       ('PARTITION_MENU','WAITING',r'finalizar el particionado|finish partitioning and write changes'),
       ('GRUB_SELECT','WAITING',r'dispositivo.*(cargador|arranque)|device for boot loader installation'),
@@ -115,6 +115,12 @@ LAB_MEDIUM=r'^.*\(sda\)\s*-\s*819[.,]3\s*mb[\s_]*.*qemu\s+harddisk$'
 def lab_disk_rows(text):
     rows=[norm(x) for x in text.splitlines() if re.search(r'\b(?:vda|sda|sdb|vdb|nvme\w*|virtio)\b',norm(x))]
     return len(rows)==2 and sum(bool(re.fullmatch(LAB_TARGET,x)) for x in rows)==1 and sum(bool(re.fullmatch(LAB_MEDIUM,x)) for x in rows)==1
+
+def lab_lvm_confirmation(text):
+    n=norm(text)
+    rows=[norm(x) for x in text.splitlines() if re.search(r'\b(?:vda|vdb|sda|sdb|nvme\w*)\b',norm(x))]
+    return (('guardar los cambios a los discos y configurar lvm' in n or 'write the changes to disks and configure lvm' in n)
+            and len(rows)==1 and re.fullmatch(r'(disco virtual|virtual disk)\s+1\s+\(vda\)',rows[0]) is not None)
 
 def selected_text(im, scratch, bios=False):
     if not bios: return newt_selected(im,scratch)
@@ -217,6 +223,24 @@ def replay_preflight():
         req(not lab_disk_rows(text+'\nDisco virtual 2 (vdb) - 34.4 GB Virtio Block Device'),'extra disk rejected')
         req(not lab_disk_rows(text.replace('34.4','68.7').replace('34,4','68,7')),'wrong target size rejected')
         report.append({'disk_fixture':'48216806386.png','actual_selected':selected,'synthetic_target':target,'extra_disk_rejected':True,'wrong_size_rejected':True})
+        fixture=HERE.parent/'results'/'runs'/'48218386734.png'
+        confirm=Image.open(fixture).convert('RGB')
+        text,err,_=read_ocr(confirm,scratch)
+        req(not err and classify(text)==('LVM_CONFIRM','WAITING') and lab_lvm_confirmation(text),'real LVM confirmation replay')
+        req(not lab_lvm_confirmation(text+'\nDisco virtual 2 (vdb)'),'unexpected modified disk rejected')
+        req(not lab_lvm_confirmation(text.replace('(vda)','(sda)')),'installer USB rejected')
+        row=newt_selected(confirm,scratch)
+        req(row and re.fullmatch(r'^\W*no\W*$',row),'historical default No')
+        req(confirm.size==(1280,800),'confirmation fixture dimensions')
+        synthetic=confirm.copy(); pixels=synthetic.load()
+        for y in range(480,496):
+            for x in range(1168,1200):
+                pixels[x,y]=(170,170,170) if pixels[x,y]==(170,0,0) else (0,0,0)
+            for x in range(72,104):
+                pixels[x,y]=(170,170,170) if pixels[x,y]==(0,0,0) else (170,0,0)
+        row_yes=newt_selected(synthetic,scratch)
+        req(row_yes and re.fullmatch(r'^\W*(si|yes)\W*$',row_yes),'synthetic Yes replay')
+        report.append({'lvm_confirmation_fixture':'48218386734.png','actual_selected':row,'synthetic_selected':row_yes,'unexpected_disk_rejected':True})
     (OUT/'ocr-preflight.json').write_text(json.dumps(report,indent=2)+'\n')
     print('OCR_PREFLIGHT '+json.dumps(report),flush=True)
 
@@ -390,8 +414,18 @@ def install(vm,receipt,pw):
                 req(chosen,'erase before explicit target selection')
                 # Fresh synthetic disk only: choose No rather than unnecessary random overwrite.
                 vm.key('right'); time.sleep(.5); vm.confirm_selected(r'^\W*no\W*$','erase-no')
-            elif phase in ('LVM_CONFIRM','PARTITION_CONFIRM'):
-                req(chosen,'confirmation without explicit virtual disk selection')
+            elif phase=='LVM_CONFIRM':
+                req(chosen and method_confirmed and lab_lvm_confirmation(text),'LVM confirmation target not proven')
+                vm.verify_lab_disks()
+                vm.confirm_unchanged(fp)
+                vm.key('left'); time.sleep(.5)
+                vm.confirm_selected(r'^\W*(si|yes)\W*$','lvm-confirm-yes')
+                record(receipt,lvm_confirmation='VDA_ONLY')
+            elif phase=='PARTITION_CONFIRM':
+                req(chosen and method_confirmed,'confirmation without explicit virtual disk selection')
+                req(re.search(r'\bvda\b',n) and not re.search(r'\b(?:sda|sdb|vdb|nvme\w*)\b',n),'final partition write target not proven')
+                vm.verify_lab_disks()
+                vm.confirm_unchanged(fp)
                 vm.key('left'); time.sleep(.5); vm.confirm_selected(r'^\W*(si|yes)\W*$',phase.lower()+'-yes'); target_confirmed=True
             elif phase=='PARTITION_MENU':
                 req(chosen,'partition menu without target')
