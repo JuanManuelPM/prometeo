@@ -106,7 +106,7 @@ def newt_selected(im, scratch):
 
 ENCRYPTED_METHOD=r'^(guiado|guided).*(lvm cifrado|encrypted lvm)$'
 PLAIN_METHOD=r'^(guiado|guided).*(todo el disco|entire disk|disco completo)$'
-LVM_METHOD=r'^(guiado|guided).*(configurar lvm|set up lvm)$'
+LVM_METHOD=r'^(guiado|guided).*(configurar l[vy]m|set up l[vy]m)$'
 
 def selected_text(im, scratch, bios=False):
     if not bios: return newt_selected(im,scratch)
@@ -183,6 +183,11 @@ def replay_preflight():
         ambiguous=synthetic.copy()
         ambiguous.paste(im.crop((400,400,848,416)),(400,400))
         req(newt_selected(ambiguous,scratch) is None,'ambiguous selection must fail closed')
+        # Actual run 48215192349 read the unencrypted middle row as LYM.
+        # This alias authorizes Down only; Enter still needs strict ENCRYPTED_METHOD.
+        observed='guiado - utilizar el disco completo y configurar lym'
+        req(re.fullmatch(LVM_METHOD,observed) and not re.fullmatch(ENCRYPTED_METHOD,observed),'LYM navigation regression')
+        req(not re.fullmatch(ENCRYPTED_METHOD,'guiado - utilizar todo el disco y configurar lym cifrado'),'no OCR alias for destructive selection')
         req(newt_selected(Image.new('RGB',im.size,(0,0,170)),scratch) is None,'blank screen must fail closed')
         report.append({'partition_fixture':'47197310492.png','real_selected':row,'synthetic_selected':positive,'ambiguous_rejected':True,'blank_rejected':True})
     (OUT/'ocr-preflight.json').write_text(json.dumps(report,indent=2)+'\n')
