@@ -55,3 +55,6 @@ Una URL pública permanente y corta, un archivo descargable apropiado para el ho
 
 ## Frontera de ejecución
 Primero A, luego C/D (interdependientes con B y F), después E/G, luego H. B/C/F pueden diseñarse y probarse con fixtures independientes sin duplicar VM activa ni cambiar ISO en ensayo. No iniciar UEFI/offline integral antes de primer BIOS verde. Si se cambia arquitectura de medio, volver a demostrar escritura y arranque exactos. No hacer esperar al usuario por decisiones que pueden resolverse en laboratorio; intervención humana reservada a credenciales, clave producción y hardware autorizado.
+
+## Contrato transversal obligatorio de experiencia y semilla
+[UNIVERSAL-UX-AND-SEED.md](UNIVERSAL-UX-AND-SEED.md) amplía B/C/D/E/F/G/H con U01–U09: identidad Debian sin Black Mesa, atajos estables y ratón, ayuda offline, pruebas por perfil/teclado, fabricación desde Linux/Windows/macOS, menú de arranque seguro, respaldo nombrado previo al borrado y restauración selectiva, mantenimiento y migración. Prevalece sobre propuestas contradictorias. Es diseño pendiente, no una certificación. Los nuevos requisitos se incorporan antes de promover cualquier release.
