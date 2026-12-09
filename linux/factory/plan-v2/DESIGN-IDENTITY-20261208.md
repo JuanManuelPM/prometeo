@@ -1,15 +1,18 @@
 # PROMETEO · referencias visuales e identidad recuperable
 Fecha: 2026-12-08. Requisitos adicionales de usuario, diseño pendiente de validación. No cambia la ISO ni el candidato en ensayo.
 
-## Visual
-Referencia principal: captura de Sway/CachyOS aportada por el usuario: fondo gris carbón, geometría lineal marfil, terminales oscuras, barra inferior discreta, tipografía monoespaciada. Conservar Debian. No importar scripts de instalación de terceros sin revisión, ni copiar arte sin licencia.
-- https://www.reddit.com/r/unixporn/comments/1nqvd68 (Black Mesa: Sway/Waybar/Kitty, Arch y Debian según publicación)
-- https://www.reddit.com/r/unixporn/comments/1rhl5pd/sway_minimalist_dark_debian_setup/ (Debian, Sway, Waybar, Fuzzel, Thunar, Kitty)
-- https://codeberg.org/mubin-thinks/minimal-wm-config (monocromo, referencia)
-- https://github.com/tmpstpdwn/.dotfiles (VOID, referencia)
-- https://gallery.archcraft.io/pages/wcs/sway.html (galería)
-Propuesta no aprobada todavía: BASE LXDE limpio, HACKER Sway geométrico retro, MINIMAL Sway monocromático, FRIENDLY escritorio convencional cálido, WORKSTATION Plasma Wayland, LABORATORY instrumentación. Paleta tentativa #1c2222, #0c0e0e, #e9e3c7, #95b6b7, #d5a573; JetBrains Mono o alternativa libre. Diseñar fondos originales.
-Aceptación G08: capturas reales de misma tarea a 1080p y tamaño de portátil, legibilidad, teclado y ratón, contraste, barra y atajos coherentes, red/batería/volumen, diálogo de error y retorno BASE. Validar licencia y dependencias de cada dotfile adoptado. No instalar Arch ni cambiar firmware.
+## Visual — corrección explícita del usuario (8 diciembre)
+**Prometeo es exclusivamente la aplicación de terminal, no el tema ni la marca del sistema operativo.** Se rechaza la propuesta anterior de identidad visual propia, paleta naranja, títulos y fondos originales de Prometeo. El historial Git conserva esa propuesta rechazada. Debian debe verse como un escritorio Linux ligero y cuidado de r/unixporn, no como una interfaz de producto inventada. No incluir marca Prometeo en fondo, panel, decoración, pantalla de inicio o menús del sistema. El arte ASCII y el nombre pertenecen al programa que se abre con `prometeo`.
+Referencia principal: captura Sway/CachyOS aportada por el usuario y búsqueda https://www.reddit.com/r/unixporn/search/?q=sway (la página de búsqueda directa no fue accesible; se consultaron publicaciones individuales indexadas). No cambiar Debian por Arch/CachyOS. 
+Referencias comprobadas en las publicaciones:
+- https://www.reddit.com/r/unixporn/comments/1rhl5pd/sway_minimalist_dark_debian_setup/ : Debian, Sway, Waybar, Kitty, Fuzzel, Thunar. No se ha verificado un repo de dotfiles para esta publicación.
+- https://www.reddit.com/r/unixporn/comments/1nqvd68 : Sway, Waybar, Kitty, atajos y scripts; repo https://github.com/timkicker/dotfiles con soporte Debian declarado por autor.
+- https://www.reddit.com/r/unixporn/comments/1azp3mz : Debian, Sway, Kitty, Waybar, rofi, Nemo, Qogir; repo https://github.com/Chry55/sway_minimal_rice.
+- https://www.reddit.com/r/unixporn/comments/1hmzg6z : Debian 13, Sway, Foot, Fuzzel, Waybar, Thunar, Mako, NetworkManager; repo https://github.com/amatsagu/dotfiles.
+- https://www.reddit.com/r/unixporn/comments/1mi67ku/sway_minimal_rice_no_anime_girls_no_bullshit/ : Sway, Alacritty, Waybar, rofi, Dunst; repo https://github.com/martin-djakovic/dotfiles.
+Seleccionar una configuración existente como referencia íntegra para cada perfil, fijar revisión, revisar licencias y compatibilidad Debian; adaptar sólo lo necesario para seguridad, hardware, idioma, funcionalidad y portabilidad. No ejecutar instaladores de terceros sin auditoría. No mezclar componentes estéticos por capricho. No fijar todavía un ganador ni inventar un tema. Mantener seis perfiles, BASE de recuperación y funcionalidad acumulada de G08/G09. Validar capturas reales comparables con fuentes (no mockups), panel discreto, tipografía, legibilidad, acceso a red, audio, batería, Bluetooth, explorador, launcher, bloqueo, suspendido y atajos; medir RAM/CPU idle y arranque. Evitar dependencias duplicadas y servicios gratuitos de marca.
+Separación de producto: instalar `prometeo` y dependencias esenciales desde el medio como parte de Debian, accesible en PATH desde cualquier perfil y sin instalación manual posterior; abrir menú también offline, con animación ASCII y acceso a actualización, USB (sólo cuando certificado/autorizado), perfiles, inventario, respaldo, recuperación, identidad y diagnóstico. No imponer un fondo ni lanzar el menú automáticamente en cada sesión. Se conserva bienvenida única de aceptación ya solicitada. Las operaciones de red requieren conexión; la apertura y funciones locales no.
+No modificar ISO/candidato mientras el ensayo BIOS esté activo. La certificación integral sigue pendiente.
 
 ## Google sin dependencia cotidiana de otro dispositivo
 Objetivo del usuario: desbloquear acceso local con una contraseña maestra elegida exclusivamente por él; poder iniciar sesión en su propia cuenta Google desde una instalación nueva sin teléfono, si Google ofrece el método previamente registrado. No pedir secretos en chat, no guardar en repo, logs, ISO, argumentos de shell ni servidores Prometeo. No desactivar 2FA como requisito, no eludir decisiones del servicio.
