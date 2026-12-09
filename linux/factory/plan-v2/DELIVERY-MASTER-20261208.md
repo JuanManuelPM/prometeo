@@ -58,3 +58,6 @@ Primero A, luego C/D (interdependientes con B y F), después E/G, luego H. B/C/F
 
 ## Contrato transversal obligatorio de experiencia y semilla
 [UNIVERSAL-UX-AND-SEED.md](UNIVERSAL-UX-AND-SEED.md) amplía B/C/D/E/F/G/H con U01–U09: identidad Debian sin Black Mesa, atajos estables y ratón, ayuda offline, pruebas por perfil/teclado, fabricación desde Linux/Windows/macOS, menú de arranque seguro, respaldo nombrado previo al borrado y restauración selectiva, mantenimiento y migración. Prevalece sobre propuestas contradictorias. Es diseño pendiente, no una certificación. Los nuevos requisitos se incorporan antes de promover cualquier release.
+
+## Confiabilidad y credenciales
+[RELIABILITY-RELEASE-V1.md](RELIABILITY-RELEASE-V1.md): investigación pública, matriz de fallos/preventivos, umbral de release verificable y contraseña mnemónica privada. No equivale a certificación; 94% no sustituye puertas críticas.
