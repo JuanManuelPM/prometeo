@@ -35,6 +35,9 @@ def classify(s):
         return 'BOOT','WORKING'
     if re.search(r'error de instalacion|installation step failed|no se pudo instalar|failed to install|bad archive mirror',n):
         return 'ERROR','DEBIAN_ERROR'
+    # A cancel button on an overwrite progress screen is not a question.
+    if re.search(r'borrando los datos|erasing data|sobrescribiendo|overwriting',n) and re.search(r'datos aleatorios|random data',n) and re.search(r'\bvda[0-9]+\b',n):
+        return 'CRYPTO_OVERWRITE','WORKING'
     checks=[
       ('LANGUAGE','WAITING',r'select a language|seleccione (un |el )?idioma|choose language'),
       ('KEYBOARD','WAITING',r'keymap to use|distribucion del teclado|mapa de teclado|keyboard layout'),
@@ -121,6 +124,25 @@ def lab_lvm_confirmation(text):
     rows=[norm(x) for x in text.splitlines() if re.search(r'\b(?:vda|vdb|sda|sdb|nvme\w*)\b',norm(x))]
     return (('guardar los cambios a los discos y configurar lvm' in n or 'write the changes to disks and configure lvm' in n)
             and len(rows)==1 and re.fullmatch(r'(disco virtual|virtual disk)\s+1\s+\(vda\)',rows[0]) is not None)
+
+def overwrite_progress(im):
+    """Calibrated against real 1280x800 Newt overwrite screen; no guess if unknown.
+    Returns the observed bar fraction, not an overall installation percentage."""
+    im=im.convert('RGB')
+    if im.size!=(1280,800): return None
+    p=im.load(); red=(170,0,0); blue=(0,0,170); grey=(170,170,170)
+    if not all(p[x,y]==grey for x,y in [(32,351),(32,369),(1239,351),(1239,369)]):
+        return None
+    pixels=[p[x,353] for x in range(32,1240)]
+    n=pixels.count(red)
+    if pixels!=[red]*n+[blue]*(len(pixels)-n): return None
+    return n/len(pixels)
+
+def progress_clock(value, highest, last_advance, now):
+    """Reset only for a new measured high-water mark; not OCR noise or repeated frames."""
+    if value is not None and value>highest:
+        return value,now
+    return highest,last_advance
 
 def selected_text(im, scratch, bios=False):
     if not bios: return newt_selected(im,scratch)
@@ -241,6 +263,20 @@ def replay_preflight():
         row_yes=newt_selected(synthetic,scratch)
         req(row_yes and re.fullmatch(r'^\W*(si|yes)\W*$',row_yes),'synthetic Yes replay')
         report.append({'lvm_confirmation_fixture':'48218386734.png','actual_selected':row,'synthetic_selected':row_yes,'unexpected_disk_rejected':True})
+        fixture=HERE.parent/'results'/'runs'/'48221506656.png'
+        overwrite=Image.open(fixture).convert('RGB')
+        text,err,_=read_ocr(overwrite,scratch)
+        req(not err and classify(text)==('CRYPTO_OVERWRITE','WORKING'),'real overwrite classification')
+        fraction=overwrite_progress(overwrite)
+        req(fraction is not None and .83<fraction<.85,'observed 84% bar replay')
+        req(overwrite_progress(confirm) is None and overwrite_progress(diskim) is None,'dialog is not progress')
+        hi,clock=progress_clock(.4,-1,0,10)
+        req((hi,clock)==(.4,10),'first sample')
+        req(progress_clock(.4,hi,clock,100)==(.4,10),'unchanged sample cannot reset')
+        req(progress_clock(.3,hi,clock,100)==(.4,10),'regressed sample cannot reset')
+        req(progress_clock(None,hi,clock,100)==(.4,10),'missing sample cannot reset')
+        req(progress_clock(.41,hi,clock,100)==(.41,100),'measured advance resets')
+        report.append({'overwrite_fixture':'48221506656.png','observed_fraction':fraction,'clock_checks':'PASS'})
     (OUT/'ocr-preflight.json').write_text(json.dumps(report,indent=2)+'\n')
     print('OCR_PREFLIGHT '+json.dumps(report),flush=True)
 
@@ -323,8 +359,8 @@ def record(receipt,**kw):
     print(json.dumps(kw,ensure_ascii=False),flush=True)
 def install(vm,receipt,pw):
     last=None; stable=time.monotonic(); last_capture=0; start=stable
-    booted=False; chosen=False; method_confirmed=False; key_count=0; target_confirmed=False; locale_pass=False; actions=set(); unreadable_since=None; previous_fp=None; unknown_count=0
-    while time.monotonic()-start<1500:
+    booted=False; chosen=False; method_confirmed=False; key_count=0; target_confirmed=False; locale_pass=False; actions=set(); unreadable_since=None; previous_fp=None; unknown_count=0; overwrite_high=-1.; overwrite_started=None; overwrite_last=None
+    while time.monotonic()-start<1800:
         if vm.proc.poll() is not None: raise RuntimeError('installer exited without confirmed finish')
         text,fp=vm.screen()
         if text is None:
@@ -352,6 +388,20 @@ def install(vm,receipt,pw):
             if phase!='UNCLASSIFIED' or now-last_capture>15:
                 record(receipt,last_phase=phase,activity=state,last_question=text[:1600] if state=='WAITING' else None)
                 last_capture=now
+        if phase=='CRYPTO_OVERWRITE':
+            req(chosen and method_confirmed and receipt.get('lvm_confirmation')=='VDA_ONLY','overwrite before verified target and LVM authorization')
+            if overwrite_started is None:
+                overwrite_started=now; overwrite_last=now
+            fraction=overwrite_progress(vm.last_image)
+            prior=overwrite_high
+            overwrite_high,overwrite_last=progress_clock(fraction,overwrite_high,overwrite_last,now)
+            if overwrite_high>prior:
+                elapsed=now-overwrite_started
+                eta=round(elapsed*(1-overwrite_high)/overwrite_high) if overwrite_high>.05 and elapsed>30 else None
+                record(receipt,last_phase=phase,activity='WORKING',stage_progress_pct=round(overwrite_high*100,2),stage_eta_seconds=eta)
+            if now-overwrite_last>300:
+                vm.capture('overwrite-no-progress'); raise RuntimeError('CRYPTO_OVERWRITE: no measured advance for 300s')
+            time.sleep(2); continue
         if state=='DEBIAN_ERROR':
             vm.capture('debian-error'); raise RuntimeError('DEBIAN_ERROR: '+phase)
         if state=='WRONG_ENTRY':
@@ -412,8 +462,9 @@ def install(vm,receipt,pw):
                 record(receipt,disk_selection='VDA_32G_VIRTIO_ONLY')
             elif phase=='ERASE':
                 req(chosen,'erase before explicit target selection')
-                # Fresh synthetic disk only: choose No rather than unnecessary random overwrite.
-                vm.key('right'); time.sleep(.5); vm.confirm_selected(r'^\W*no\W*$','erase-no')
+                # Do not skip the normal cryptographic overwrite. A genuine unfamiliar
+                # erase question requires its own observed, target-bound policy.
+                acted=False
             elif phase=='LVM_CONFIRM':
                 req(chosen and method_confirmed and lab_lvm_confirmation(text),'LVM confirmation target not proven')
                 vm.verify_lab_disks()
